@@ -1,8 +1,8 @@
 # Inventory service
 
 Inventory owns stock and reservations in its own PostgreSQL database. Register stock using the UUID of
-a catalog product. Order and payment integration can use the reservation operations once those modules
-are available.
+a catalog product. During checkout, the order service calls the inventory API to reserve stock, confirm
+the reservation after simulated payment approval, or release it after a decline. [Order flow](../../documentation/architecture/integrations/order-flow.md)
 
 Run the service using the [local infrastructure guide](../../devops/README.md). Import
 [the OpenAPI contract](src/main/openapi/inventory-api.yaml) into Postman and use

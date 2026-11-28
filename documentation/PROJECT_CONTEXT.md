@@ -11,7 +11,8 @@ NEXUS is an educational portfolio project demonstrating a cloud-native commerce 
 - Maven monorepo; Java 21 and Quarkus 3.40.1.2.
 - Hexagonal architecture. Keep business/domain types framework-independent.
 - Contract-first HTTP APIs: OpenAPI is the source of truth; generated code is build output and must not be edited directly.
-- Catalog and inventory own separate PostgreSQL databases and use Panache behind application persistence ports.
+- Catalog, inventory, orders, and payments each own a PostgreSQL database and use Panache in their persistence adapters.
+- Docker Compose runs the four local databases and Kafka. Start the Quarkus services separately with the root Maven Wrapper.
 - Unit tests: JUnit 5, Mockito `@Mock` / `@InjectMocks`, AAA. Prefer YAGNI and DRY.
 - Root `AGENTS.md` carries the instructions Codex should follow when opening this repository.
 
@@ -40,10 +41,22 @@ See the [inventory service README](../services/inventory-service/README.md).
 ### Order service
 
 `services/order-service` stores price snapshots and coordinates inventory and simulated payment.
-A background worker advances persisted orders and records terminal events in a transactional outbox.
-The outbox publisher sends them to Kafka, and a notification consumer logs the terminal events. Follow the
-[order service README](../services/order-service/README.md) to run the checkout integration tests.
-The checkout uses HTTP for catalog and inventory. A standalone payment service communicates with orders over Kafka and owns its authorization database. Keycloak and authorization remain pending.
+Checkout uses HTTP to read catalog prices and to reserve, confirm, or release inventory. A background
+worker advances persisted orders, and a transactional outbox records payment requests and terminal
+events for Kafka publication. A consumer in the order service logs `OrderConfirmed` and `OrderRejected`.
+The checkout startup instructions and integration tests are in the [order service README](../services/order-service/README.md).
+
+### Payment service
+
+`services/payment-service` receives authorization requests over Kafka and simulates the requested
+`APPROVED` or `DECLINED` outcome in PEN. It persists one authorization per order ID in its own database
+and publishes the result back to Kafka. [Payment service README](../services/payment-service/README.md)
+
+### Pending identity and access control
+
+Keycloak authentication, `CUSTOMER` and `ADMIN` authorization, and order ownership checks remain pending.
+The order API currently takes `customerId` from the request body and looks up orders by order ID.
+[ADR 005](architecture/adr/ADR-005-Identity-Access-Management.md)
 
 ## Useful commands
 

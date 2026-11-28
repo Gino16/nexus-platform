@@ -1,14 +1,15 @@
 # Local development infrastructure
 
-This directory contains the Docker Compose definitions for the local catalog and inventory databases.
+Docker Compose starts Kafka and one PostgreSQL instance for each service. Start the Quarkus
+services separately with the Maven Wrapper.
 
-## Start PostgreSQL
+## Start local infrastructure
 
-From the repository root, copy the sample environment file and start the database:
+From the repository root, copy the sample environment file and start the infrastructure.
 
 ```bash
 cp devops/.env.example .env
-docker compose -f devops/compose.yaml up -d
+docker compose -f devops/compose.yaml up -d --wait
 ```
 
 Catalog PostgreSQL listens on `localhost:5432` and uses the `catalog-postgres-data` volume.
