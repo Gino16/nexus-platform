@@ -9,6 +9,8 @@ import io.nexus.catalog.application.port.in.UpdateProductByIdUseCase;
 import io.nexus.catalog.domain.model.Product;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.api.ProductsApi;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.CreateProductRequest;
+import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.PageData;
+import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.ProductListResponse;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.ProductResponse;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.UpdateProductRequest;
 import jakarta.enterprise.context.RequestScoped;
@@ -74,7 +76,7 @@ public class ProductsResource implements ProductsApi {
   }
 
   @Override
-  public RestResponse<List<ProductResponse>> listActiveProducts(Integer page, Integer size,
+  public RestResponse<ProductListResponse> listActiveProducts(Integer page, Integer size,
       String name, BigDecimal minPrice, BigDecimal maxPrice) {
     ProductSearch search;
     try {
@@ -88,7 +90,8 @@ public class ProductsResource implements ProductsApi {
     List<ProductResponse> products = result.products().stream()
         .map(ProductsResource::toResponse)
         .toList();
-    return RestResponse.ResponseBuilder.ok(products)
+    PageData pageData = new PageData(search.page() + 1, result.totalRecords(), result.hasNext());
+    return RestResponse.ResponseBuilder.ok(new ProductListResponse(products, pageData))
         .header("X-Has-Next", Boolean.toString(result.hasNext()))
         .build();
   }

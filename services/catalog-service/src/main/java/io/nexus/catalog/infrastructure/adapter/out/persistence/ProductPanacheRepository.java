@@ -1,5 +1,6 @@
 package io.nexus.catalog.infrastructure.adapter.out.persistence;
 
+import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.math.BigDecimal;
@@ -15,8 +16,8 @@ public class ProductPanacheRepository implements PanacheRepositoryBase<ProductEn
     return list("active = true order by name, id");
   }
 
-  public List<ProductEntity> findActiveProducts(String name, BigDecimal minPrice, BigDecimal maxPrice,
-      int offset, int limit) {
+  public PanacheQuery<ProductEntity> findActiveProducts(String name, BigDecimal minPrice,
+      BigDecimal maxPrice) {
     StringBuilder query = new StringBuilder("active = true");
     Map<String, Object> parameters = new HashMap<>();
     if (!name.isEmpty()) {
@@ -32,6 +33,6 @@ public class ProductPanacheRepository implements PanacheRepositoryBase<ProductEn
       parameters.put("maxPrice", maxPrice);
     }
     query.append(" order by name, id");
-    return find(query.toString(), parameters).range(offset, offset + limit - 1).list();
+    return find(query.toString(), parameters);
   }
 }

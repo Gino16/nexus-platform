@@ -257,11 +257,11 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"Devuelve un producto activo con la paginación esperada\", function () {",
-                  "    const products = pm.response.json();",
+                  "    const { data: products, pageData } = pm.response.json();",
                   "    pm.expect(products).to.have.lengthOf(1);",
                   "    pm.expect(products[0].id).to.equal(pm.collectionVariables.get(\"productId\"));",
                   "    pm.expect(products[0].active).to.equal(true);",
-                  "    pm.expect(pm.response.headers.get(\"X-Has-Next\")).to.equal(\"true\");",
+                  "    pm.expect(pageData).to.deep.equal({ pageNumber: 1, totalRecords: 2, hasNextPage: true });",
                   "});"
                 ]
               }
@@ -313,11 +313,11 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"Devuelve un producto activo con la paginación esperada\", function () {",
-                  "    const products = pm.response.json();",
+                  "    const { data: products, pageData } = pm.response.json();",
                   "    pm.expect(products).to.have.lengthOf(1);",
                   "    pm.expect(products[0].id).to.equal(pm.collectionVariables.get(\"secondProductId\"));",
                   "    pm.expect(products[0].active).to.equal(true);",
-                  "    pm.expect(pm.response.headers.get(\"X-Has-Next\")).to.equal(\"false\");",
+                  "    pm.expect(pageData).to.deep.equal({ pageNumber: 2, totalRecords: 2, hasNextPage: false });",
                   "});"
                 ]
               }
@@ -369,11 +369,11 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"Devuelve un producto activo con la paginación esperada\", function () {",
-                  "    const products = pm.response.json();",
+                  "    const { data: products, pageData } = pm.response.json();",
                   "    pm.expect(products).to.have.lengthOf(1);",
                   "    pm.expect(products[0].id).to.equal(pm.collectionVariables.get(\"productId\"));",
                   "    pm.expect(products[0].active).to.equal(true);",
-                  "    pm.expect(pm.response.headers.get(\"X-Has-Next\")).to.equal(\"false\");",
+                  "    pm.expect(pageData).to.deep.equal({ pageNumber: 1, totalRecords: 1, hasNextPage: false });",
                   "});"
                 ]
               }
@@ -981,8 +981,9 @@
                 "exec": [
                   "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
                   "pm.test(\"Solo aparece el segundo producto de esta ejecución\", function () {",
-                  "    const products = pm.response.json();",
+                  "    const { data: products, pageData } = pm.response.json();",
                   "    pm.expect(products.map(product => product.id)).to.deep.equal([pm.collectionVariables.get(\"secondProductId\")]);",
+                  "    pm.expect(pageData).to.deep.equal({ pageNumber: 1, totalRecords: 1, hasNextPage: false });",
                   "});"
                 ]
               }

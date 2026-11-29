@@ -1,5 +1,6 @@
 package io.nexus.catalog.infrastructure.adapter.out.persistence;
 
+import io.nexus.catalog.application.port.in.ProductPage;
 import io.nexus.catalog.application.port.out.ProductRepository;
 import io.nexus.catalog.domain.model.Product;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -41,11 +42,15 @@ public class PostgresProductRepository implements ProductRepository {
   }
 
   @Override
-  public List<Product> findActiveProducts(String name, BigDecimal minPrice, BigDecimal maxPrice,
+  @Transactional
+  public ProductPage findActiveProducts(String name, BigDecimal minPrice, BigDecimal maxPrice,
       int offset, int limit) {
-    return panacheRepository.findActiveProducts(name, minPrice, maxPrice, offset, limit).stream()
+    var query = panacheRepository.findActiveProducts(name, minPrice, maxPrice);
+    long totalRecords = query.count();
+    List<Product> products = query.range(offset, offset + limit - 1).list().stream()
         .map(ProductPersistenceMapper::toDomain)
         .toList();
+    return new ProductPage(products, totalRecords, totalRecords > (long) offset + limit);
   }
 
   @Override

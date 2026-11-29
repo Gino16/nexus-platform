@@ -50,7 +50,7 @@ paths:
       parameters:
         - name: page
           in: query
-          description: Zero-based page index.
+          description: Zero-based page index. The response reports the page number starting at 1.
           schema:
             type: integer
             default: 0
@@ -93,9 +93,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ProductResponse'
+                $ref: '#/components/schemas/ProductListResponse'
         '400':
           description: Invalid pagination parameters or price range
           content:
@@ -216,6 +214,34 @@ components:
           description: Product price in PEN, with two decimal places.
         active:
           type: boolean
+    ProductListResponse:
+      type: object
+      additionalProperties: false
+      required: [data, pageData]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductResponse'
+        pageData:
+          $ref: '#/components/schemas/PageData'
+    PageData:
+      type: object
+      additionalProperties: false
+      required: [pageNumber, totalRecords, hasNextPage]
+      properties:
+        pageNumber:
+          type: integer
+          minimum: 1
+          description: One-based number of the requested page.
+        totalRecords:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total number of active products matching the filters across all pages.
+        hasNextPage:
+          type: boolean
+          description: Whether another page of matching products exists.
     UpdateProductRequest:
       type: object
       additionalProperties: false

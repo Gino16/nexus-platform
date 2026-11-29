@@ -23,9 +23,7 @@ public class ListActiveProductsService implements ListActiveProductsUseCase {
 
   @Override
   public ProductPage listActiveProducts(ProductSearch search) {
-    List<Product> products = productRepository.findActiveProducts(search.name(), search.minPrice(),
-        search.maxPrice(), search.page() * search.size(), search.size() + 1);
-    boolean hasNext = products.size() > search.size();
-    return new ProductPage(products.subList(0, Math.min(search.size(), products.size())), hasNext);
+    return productRepository.findActiveProducts(search.name(), search.minPrice(), search.maxPrice(),
+        search.page() * search.size(), search.size());
   }
 }

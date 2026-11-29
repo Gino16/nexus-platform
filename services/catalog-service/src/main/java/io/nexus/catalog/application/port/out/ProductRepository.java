@@ -1,5 +1,6 @@
 package io.nexus.catalog.application.port.out;
 
+import io.nexus.catalog.application.port.in.ProductPage;
 import io.nexus.catalog.domain.model.Product;
 import java.math.BigDecimal;
 import java.util.List;
@@ -14,7 +15,7 @@ public interface ProductRepository {
 
   List<Product> findActiveProducts();
 
-  List<Product> findActiveProducts(String name, BigDecimal minPrice, BigDecimal maxPrice,
+  ProductPage findActiveProducts(String name, BigDecimal minPrice, BigDecimal maxPrice,
       int offset, int limit);
 
   boolean update(Product product);

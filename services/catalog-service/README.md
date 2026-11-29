@@ -1,5 +1,10 @@
 # catalog-service
 
+`GET /api/v1/products` returns active products in `data` and pagination metadata in `pageData`.
+The `page` query parameter starts at `0`, so `page=0` returns `pageNumber: 1`. `totalRecords` counts
+all active products matching the filters across pages. `hasNextPage` indicates whether another page exists.
+[OpenAPI contract](src/main/openapi/catalog-api.yaml)
+
 This project uses Quarkus, the Supersonic Subatomic Java Framework.
 
 If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
