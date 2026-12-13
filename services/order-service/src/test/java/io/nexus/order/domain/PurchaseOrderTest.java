@@ -1,0 +1,104 @@
+package io.nexus.order.domain;
+
+import static io.nexus.order.domain.PurchaseOrder.PaymentOutcome.APPROVED;
+import static io.nexus.order.domain.PurchaseOrder.Status.CONFIRMED;
+import static io.nexus.order.domain.PurchaseOrder.Status.PENDING;
+import static io.nexus.order.domain.PurchaseOrder.Status.PROCESSING;
+import static io.nexus.order.domain.PurchaseOrder.Status.REJECTED;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.nexus.order.domain.PurchaseOrder.Item;
+import io.nexus.order.domain.PurchaseOrder.Line;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class PurchaseOrderTest {
+
+  @Test
+  void computesTotalAcrossMultipleOrderLines() {
+    // Arrange
+    PurchaseOrder order = new PurchaseOrder(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        APPROVED,
+        OffsetDateTime.now(ZoneOffset.UTC),
+        PENDING,
+        null,
+        List.of(
+            new Line(new Item(UUID.randomUUID(), 2), new BigDecimal("12.50")),
+            new Line(new Item(UUID.randomUUID(), 3), new BigDecimal("5.25"))),
+        false,
+        null);
+
+    // Act
+    BigDecimal total = order.total();
+
+    // Assert
+    assertEquals(new BigDecimal("40.75"), total);
+  }
+
+  @Test
+  void identifiesTerminalStatusesCorrectly() {
+    // Arrange
+    PurchaseOrder pending = sampleOrder(PENDING);
+    PurchaseOrder processing = sampleOrder(PROCESSING);
+    PurchaseOrder confirmed = sampleOrder(CONFIRMED);
+    PurchaseOrder rejected = sampleOrder(REJECTED);
+
+    // Act & Assert
+    assertFalse(pending.terminal());
+    assertFalse(processing.terminal());
+    assertTrue(confirmed.terminal());
+    assertTrue(rejected.terminal());
+  }
+
+  @Test
+  void transitionsStatusAndRejectionReasonWithoutMutatingOtherFields() {
+    // Arrange
+    PurchaseOrder order = sampleOrder(PROCESSING);
+
+    // Act
+    PurchaseOrder rejected = order.transition(REJECTED, "PAYMENT_DECLINED");
+
+    // Assert
+    assertEquals(REJECTED, rejected.status());
+    assertEquals("PAYMENT_DECLINED", rejected.rejectionReason());
+    assertEquals(order.id(), rejected.id());
+    assertEquals(order.customerId(), rejected.customerId());
+    assertEquals(order.lines(), rejected.lines());
+  }
+
+  @Test
+  void marksPaymentAsRequestedWithClearedResult() {
+    // Arrange
+    PurchaseOrder order = sampleOrder(PROCESSING);
+
+    // Act
+    PurchaseOrder requested = order.requestPayment();
+
+    // Assert
+    assertTrue(requested.paymentRequested());
+    assertNull(requested.paymentResult());
+    assertEquals(PROCESSING, requested.status());
+  }
+
+  private static PurchaseOrder sampleOrder(PurchaseOrder.Status status) {
+    return new PurchaseOrder(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        APPROVED,
+        OffsetDateTime.now(ZoneOffset.UTC),
+        status,
+        null,
+        List.of(new Line(new Item(UUID.randomUUID(), 1), new BigDecimal("10.00"))),
+        false,
+        null);
+  }
+}

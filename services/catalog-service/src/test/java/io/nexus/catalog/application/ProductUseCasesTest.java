@@ -7,10 +7,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.nexus.catalog.application.port.in.ProductPage;
+import io.nexus.catalog.application.port.in.ProductSearch;
 import io.nexus.catalog.application.port.out.ProductRepository;
 import io.nexus.catalog.application.usecase.CreateProductService;
 import io.nexus.catalog.application.usecase.GetProductByIdService;
 import io.nexus.catalog.application.usecase.ListActiveProductsService;
+import io.nexus.catalog.application.usecase.UpdateProductByIdService;
 import io.nexus.catalog.domain.model.Product;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +37,8 @@ class ProductUseCasesTest {
   GetProductByIdService getProductByIdService;
   @InjectMocks
   ListActiveProductsService listActiveProductsService;
+  @InjectMocks
+  UpdateProductByIdService updateProductByIdService;
 
   @Test
   void createsAnActiveProductAndSavesIt() {
@@ -94,6 +99,57 @@ class ProductUseCasesTest {
     // Assert
     assertEquals(activeProducts, result);
     verify(productRepository).findActiveProducts();
+  }
+
+  @Test
+  void listsPaginatedActiveProductsWithComputedOffset() {
+    // Arrange
+    ProductSearch search = new ProductSearch(
+        2, 10, "  coffee ", new BigDecimal("5.00"), new BigDecimal("20.00"));
+    ProductPage expected = new ProductPage(List.of(sampleProduct()), 21L, true);
+    when(productRepository.findActiveProducts(
+        "coffee", new BigDecimal("5.00"), new BigDecimal("20.00"), 20, 10))
+        .thenReturn(expected);
+
+    // Act
+    ProductPage result = listActiveProductsService.listActiveProducts(search);
+
+    // Assert
+    assertEquals(expected, result);
+    verify(productRepository).findActiveProducts(
+        "coffee", new BigDecimal("5.00"), new BigDecimal("20.00"), 20, 10);
+  }
+
+  @Test
+  void updatesExistingProductAndReturnsUpdatedValue() {
+    // Arrange
+    UUID id = UUID.randomUUID();
+    Product expected = new Product(id, "Espresso", "Dark roast", new BigDecimal("14.00"), false);
+    when(productRepository.update(expected)).thenReturn(true);
+
+    // Act
+    Optional<Product> result = updateProductByIdService.updateProductById(
+        id, "  Espresso ", "Dark roast", new BigDecimal("14"), false);
+
+    // Assert
+    assertEquals(Optional.of(expected), result);
+    verify(productRepository).update(expected);
+  }
+
+  @Test
+  void returnsEmptyWhenUpdatingMissingProduct() {
+    // Arrange
+    UUID id = UUID.randomUUID();
+    Product expected = new Product(id, "Espresso", "Dark roast", new BigDecimal("14.00"), true);
+    when(productRepository.update(expected)).thenReturn(false);
+
+    // Act
+    Optional<Product> result = updateProductByIdService.updateProductById(
+        id, "Espresso", "Dark roast", new BigDecimal("14.00"), true);
+
+    // Assert
+    assertTrue(result.isEmpty());
+    verify(productRepository).update(expected);
   }
 
   private static Product sampleProduct() {
