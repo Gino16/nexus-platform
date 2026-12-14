@@ -19,9 +19,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @ApplicationScoped
 public class CommerceHttpClient implements CommercePorts.Catalog, CommercePorts.Inventory {
+  private static final Logger LOG = LoggerFactory.getLogger(CommerceHttpClient.class);
   private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
   private final ObjectMapper json;
   private final String catalogUrl;
@@ -37,8 +40,10 @@ public class CommerceHttpClient implements CommercePorts.Catalog, CommercePorts.
 
   @Override
   public BigDecimal activePrice(UUID productId) {
+    LOG.info("Requesting active price from catalog: productId={}", productId);
     var response = send(catalogUrl + "/products/" + productId, "GET", null);
     if (response.statusCode() == 404) {
+      LOG.warn("Active product not found in catalog: productId={}", productId);
       throw new OrderFailure(Reason.INVALID_ORDER, "Active product not found: " + productId);
     }
     requireOk(response);
@@ -47,7 +52,9 @@ public class CommerceHttpClient implements CommercePorts.Catalog, CommercePorts.
       throw new OrderFailure(Reason.DEPENDENCY_UNAVAILABLE, "Catalog returned an invalid product price");
     }
     try {
-      return new BigDecimal(price.asText()).setScale(2);
+      BigDecimal resolved = new BigDecimal(price.asText()).setScale(2);
+      LOG.info("Resolved active price from catalog: productId={}, price={}", productId, resolved);
+      return resolved;
     } catch (ArithmeticException exception) {
       throw new OrderFailure(Reason.DEPENDENCY_UNAVAILABLE, "Catalog returned an invalid product price", exception);
     }
@@ -55,21 +62,26 @@ public class CommerceHttpClient implements CommercePorts.Catalog, CommercePorts.
 
   @Override
   public boolean reserve(UUID orderId, List<Item> items) {
+    LOG.info("Requesting inventory reservation: lines={}", items.size());
     var response = send(inventoryUrl + "/reservations/" + orderId, "PUT", Map.of("lines", items));
     if (response.statusCode() == 404 || response.statusCode() == 409) {
       String code = body(response).path("code").asText();
       if ("STOCK_NOT_FOUND".equals(code) || "INSUFFICIENT_STOCK".equals(code)) {
+        LOG.warn("Inventory reservation rejected: code={}", code);
         return false;
       }
     }
     requireOk(response);
+    LOG.info("Inventory reservation succeeded");
     return true;
   }
 
   @Override
   public void settle(UUID orderId, boolean approved) {
-    requireOk(send(inventoryUrl + "/reservations/" + orderId + (approved ? "/confirm" : "/release"),
-        "PUT", null));
+    String action = approved ? "confirm" : "release";
+    LOG.info("Settling inventory reservation: action={}", action);
+    requireOk(send(inventoryUrl + "/reservations/" + orderId + "/" + action, "PUT", null));
+    LOG.info("Inventory reservation settled: action={}", action);
   }
 
   private HttpResponse<String> send(String url, String method, Object payload) {

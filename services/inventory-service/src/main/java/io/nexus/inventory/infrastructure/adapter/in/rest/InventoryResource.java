@@ -15,9 +15,14 @@ import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import java.util.UUID;
 import org.jboss.resteasy.reactive.RestResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @RequestScoped
 public class InventoryResource implements InventoryApi {
+
+  private static final Logger LOG = LoggerFactory.getLogger(InventoryResource.class);
 
   private final InventoryService inventory;
 
@@ -28,39 +33,65 @@ public class InventoryResource implements InventoryApi {
 
   @Override
   public RestResponse<StockResponse> registerStock(RegisterStockRequest request) {
-    return RestResponse.status(RestResponse.Status.CREATED,
-        toResponse(inventory.register(request.getProductId(), request.getQuantity())));
+    Stock stock = inventory.register(request.getProductId(), request.getQuantity());
+    LOG.info("Registered stock: productId={}, available={}", stock.productId(), stock.available());
+    return RestResponse.status(RestResponse.Status.CREATED, toResponse(stock));
   }
 
   @Override
   public RestResponse<StockResponse> getStock(UUID productId) {
-    return RestResponse.ok(toResponse(inventory.getStock(productId)));
+    Stock stock = inventory.getStock(productId);
+    LOG.debug("Retrieved stock: productId={}, available={}, reserved={}",
+        stock.productId(), stock.available(), stock.reserved());
+    return RestResponse.ok(toResponse(stock));
   }
 
   @Override
   public RestResponse<StockResponse> adjustStock(UUID productId, AdjustStockRequest request) {
-    return RestResponse.ok(toResponse(inventory.adjust(productId, request.getDelta())));
+    Stock stock = inventory.adjust(productId, request.getDelta());
+    LOG.info("Adjusted stock: productId={}, delta={}, available={}, reserved={}",
+        stock.productId(), request.getDelta(), stock.available(), stock.reserved());
+    return RestResponse.ok(toResponse(stock));
   }
 
   @Override
   public RestResponse<ReservationResponse> reserveStock(UUID orderId, ReserveStockRequest request) {
-    var lines = request.getLines().stream().map(InventoryResource::toLine).toList();
-    return RestResponse.ok(toResponse(inventory.reserve(orderId, lines)));
+    try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
+      LOG.info("Reserving stock for order: lines={}",
+          request.getLines() == null ? 0 : request.getLines().size());
+      var lines = request.getLines().stream().map(InventoryResource::toLine).toList();
+      Reservation reservation = inventory.reserve(orderId, lines);
+      LOG.info("Stock reservation completed: status={}, lines={}",
+          reservation.status(), reservation.lines().size());
+      return RestResponse.ok(toResponse(reservation));
+    }
   }
 
   @Override
   public RestResponse<ReservationResponse> getReservation(UUID orderId) {
-    return RestResponse.ok(toResponse(inventory.getReservation(orderId)));
+    try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
+      Reservation reservation = inventory.getReservation(orderId);
+      LOG.debug("Retrieved reservation: status={}", reservation.status());
+      return RestResponse.ok(toResponse(reservation));
+    }
   }
 
   @Override
   public RestResponse<ReservationResponse> releaseReservation(UUID orderId) {
-    return RestResponse.ok(toResponse(inventory.release(orderId)));
+    try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
+      Reservation reservation = inventory.release(orderId);
+      LOG.info("Released stock reservation: status={}", reservation.status());
+      return RestResponse.ok(toResponse(reservation));
+    }
   }
 
   @Override
   public RestResponse<ReservationResponse> confirmReservation(UUID orderId) {
-    return RestResponse.ok(toResponse(inventory.confirm(orderId)));
+    try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
+      Reservation reservation = inventory.confirm(orderId);
+      LOG.info("Confirmed stock reservation: status={}", reservation.status());
+      return RestResponse.ok(toResponse(reservation));
+    }
   }
 
   private static Reservation.Line toLine(ReservationLine line) {

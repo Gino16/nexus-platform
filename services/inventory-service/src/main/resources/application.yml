@@ -1,4 +1,7 @@
 quarkus:
+  log:
+    console:
+      format: "%d{HH:mm:ss.SSS} %-5p [orderId=%X{orderId}] [%c{2.}] (%t) %s%e%n"
   http:
     port: ${INVENTORY_HTTP_PORT:8081}
   datasource:

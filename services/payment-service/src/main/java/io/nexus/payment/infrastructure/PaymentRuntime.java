@@ -21,11 +21,13 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
-import org.jboss.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @ApplicationScoped
 public class PaymentRuntime {
-  private static final Logger LOG = Logger.getLogger(PaymentRuntime.class);
+  private static final Logger LOG = LoggerFactory.getLogger(PaymentRuntime.class);
 
   private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor();
   private final AuthorizationStore store;
@@ -46,11 +48,17 @@ public class PaymentRuntime {
   @Blocking
   public void receive(String payload) throws JsonProcessingException {
     var request = json.readValue(payload, PaymentRequest.class);
-    if (request.schemaVersion() != 1) {
-      throw new IllegalArgumentException("Unsupported payment request schema version");
+    try (var ignored = request.orderId() == null ? null : MDC.putCloseable("orderId", request.orderId().toString())) {
+      LOG.info("Received Kafka payment request from channel=payment-requests-in: amount={} {}, requestedOutcome={}",
+          request.amount(), request.currency(), request.requestedOutcome());
+      if (request.schemaVersion() != 1) {
+        LOG.warn("Rejected payment request with unsupported schemaVersion={}", request.schemaVersion());
+        throw new IllegalArgumentException("Unsupported payment request schema version");
+      }
+      authorizePayment.authorize(request.orderId(), request.amount(), request.currency(),
+          request.requestedOutcome());
+      LOG.info("Processed simulated payment authorization: outcome={}", request.requestedOutcome());
     }
-    authorizePayment.authorize(request.orderId(), request.amount(), request.currency(),
-        request.requestedOutcome());
   }
 
   void start(@Observes StartupEvent event) {
@@ -76,10 +84,12 @@ public class PaymentRuntime {
   private void publish(Authorization authorization) {
     var result = new PaymentResult(authorization.orderId(), authorization.amount(),
         authorization.currency(), authorization.outcome(), 1);
-    try {
+    try (var ignored = MDC.putCloseable("orderId", result.orderId().toString())) {
       String payload = json.writeValueAsString(result);
       results.sendMessage(KafkaRecord.of(result.orderId().toString(), payload))
           .await().atMost(Duration.ofSeconds(8));
+      LOG.info("Published Kafka payment result to channel=payment-results-out: outcome={}, amount={} {}",
+          result.outcome(), result.amount(), result.currency());
     } catch (JsonProcessingException exception) {
       throw new IllegalStateException("Could not serialize payment result", exception);
     }

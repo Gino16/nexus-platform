@@ -9,11 +9,13 @@ import jakarta.enterprise.inject.Produces;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import org.jboss.logging.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @ApplicationScoped
 public class OrderRuntime {
-  private static final Logger LOG = Logger.getLogger(OrderRuntime.class);
+  private static final Logger LOG = LoggerFactory.getLogger(OrderRuntime.class);
   private final ScheduledExecutorService worker = Executors.newScheduledThreadPool(2);
 
   @Produces
@@ -35,10 +37,10 @@ public class OrderRuntime {
   private void process(OrderPanacheStore store, OrderService service) {
     try {
       for (var id : store.pending()) {
-        try {
+        try (var ignored = MDC.putCloseable("orderId", id.toString())) {
           service.process(id);
         } catch (RuntimeException exception) {
-          LOG.warnf(exception, "Order %s will be retried", id);
+          LOG.warn("Order {} will be retried", id, exception);
           store.defer(id);
         }
       }

@@ -13,9 +13,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @ApplicationScoped
 public class OrderPanacheStore implements OrderStore, PanacheRepositoryBase<OrderEntity, UUID> {
+  private static final Logger LOG = LoggerFactory.getLogger(OrderPanacheStore.class);
 
   @Override
   @Transactional
@@ -61,6 +65,10 @@ public class OrderPanacheStore implements OrderStore, PanacheRepositoryBase<Orde
     entity.status = next.status().name();
     entity.rejectionReason = next.rejectionReason();
     entity.paymentRequested = next.paymentRequested();
+    if (previous.status() != next.status() || previous.paymentRequested() != next.paymentRequested()) {
+      LOG.info("Order state advanced: {} -> {}, paymentRequested={}, reason={}",
+          previous.status(), next.status(), next.paymentRequested(), next.rejectionReason());
+    }
     if (next.paymentRequested() && !previous.paymentRequested()) {
       enqueue(id, "PaymentRequested");
     }
@@ -73,6 +81,7 @@ public class OrderPanacheStore implements OrderStore, PanacheRepositoryBase<Orde
     getEntityManager().createNativeQuery("""
         INSERT INTO order_outbox (order_id, event_type) VALUES (:id, :event)
         """).setParameter("id", id).setParameter("event", type).executeUpdate();
+    LOG.info("Enqueued outbox event: type={}", type);
   }
 
   @Transactional
@@ -85,6 +94,7 @@ public class OrderPanacheStore implements OrderStore, PanacheRepositoryBase<Orde
       throw new IllegalArgumentException("Conflicting payment result for " + id);
     }
     entity.paymentResult = outcome.name();
+    LOG.info("Recorded payment result on order: outcome={}, amount={}", outcome, amount);
   }
 
   @Override
@@ -109,14 +119,17 @@ public class OrderPanacheStore implements OrderStore, PanacheRepositoryBase<Orde
     var timestamp = java.time.Instant.ofEpochMilli(((Number) row[2]).longValue())
         .atOffset(java.time.ZoneOffset.UTC);
     var type = (String) row[1];
-    if ("PaymentRequested".equals(type)) {
-      publisher.requestPayment(toDomain(findById(id)));
-    } else {
-      publisher.publish(new OrderEvent(id, id, type, timestamp, 1));
+    try (var ignored = MDC.putCloseable("orderId", id.toString())) {
+      if ("PaymentRequested".equals(type)) {
+        publisher.requestPayment(toDomain(findById(id)));
+      } else {
+        publisher.publish(new OrderEvent(id, id, type, timestamp, 1));
+      }
+      getEntityManager().createNativeQuery("""
+          UPDATE order_outbox SET published = TRUE WHERE order_id = :id AND event_type = :type
+          """).setParameter("id", id).setParameter("type", type).executeUpdate();
+      LOG.info("Marked outbox event as published: type={}", type);
     }
-    getEntityManager().createNativeQuery("""
-        UPDATE order_outbox SET published = TRUE WHERE order_id = :id AND event_type = :type
-        """).setParameter("id", id).setParameter("type", type).executeUpdate();
     return true;
   }
 

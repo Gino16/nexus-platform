@@ -23,10 +23,13 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.jboss.resteasy.reactive.RestResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RequestScoped
 public class ProductsResource implements ProductsApi {
 
+  private static final Logger LOG = LoggerFactory.getLogger(ProductsResource.class);
   private static final BigDecimal MAX_PRICE = new BigDecimal("99999999999999999.99");
 
   private final CreateProductUseCase createProduct;
@@ -60,6 +63,8 @@ public class ProductsResource implements ProductsApi {
     }
 
     URI location = uriInfo.getAbsolutePathBuilder().path(product.id().toString()).build();
+    LOG.info("Created product: productId={}, name={}, price={}",
+        product.id(), product.name(), product.price());
     return RestResponse.ResponseBuilder.<ProductResponse>create(RestResponse.Status.CREATED)
         .entity(toResponse(product))
         .location(location)
@@ -70,8 +75,12 @@ public class ProductsResource implements ProductsApi {
   public RestResponse<ProductResponse> getProductById(UUID productId) {
     Product product = getProductById.getProductById(productId)
         .filter(Product::active)
-        .orElseThrow(() -> new ApiException(Status.NOT_FOUND, "PRODUCT_NOT_FOUND",
-            "Active product not found"));
+        .orElseThrow(() -> {
+          LOG.warn("Active product not found: productId={}", productId);
+          return new ApiException(Status.NOT_FOUND, "PRODUCT_NOT_FOUND",
+              "Active product not found");
+        });
+    LOG.debug("Retrieved active product: productId={}, price={}", product.id(), product.price());
     return RestResponse.ok(toResponse(product));
   }
 
@@ -109,6 +118,8 @@ public class ProductsResource implements ProductsApi {
     } catch (IllegalArgumentException exception) {
       throw invalidProduct(exception.getMessage(), exception);
     }
+    LOG.info("Updated product: productId={}, name={}, price={}, active={}",
+        updatedProduct.id(), updatedProduct.name(), updatedProduct.price(), updatedProduct.active());
     return RestResponse.ok(toResponse(updatedProduct));
   }
 

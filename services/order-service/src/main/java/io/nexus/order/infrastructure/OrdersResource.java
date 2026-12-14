@@ -15,9 +15,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @RequestScoped
 public class OrdersResource implements OrdersApi {
+  private static final Logger LOG = LoggerFactory.getLogger(OrdersResource.class);
   private final OrderService orders;
 
   @Inject
@@ -27,24 +31,35 @@ public class OrdersResource implements OrdersApi {
 
   @Override
   public RestResponse<OrderResponse> submitOrder(UUID orderId, OrderRequest request) {
-    var lines = request.getLines().stream().map(line -> {
-      if (line == null || line.getQuantity() == null) {
-        throw new OrderFailure(OrderFailure.Reason.INVALID_ORDER, "Each line requires a product and quantity");
-      }
-      return new PurchaseOrder.Item(line.getProductId(), line.getQuantity());
-    }).toList();
-    var order = orders.submit(orderId, request.getCustomerId(),
-        PurchaseOrder.PaymentOutcome.valueOf(request.getPaymentOutcome().name()), lines);
-    return RestResponse.status(RestResponse.Status.ACCEPTED, toResponse(order));
+    try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
+      LOG.info("Received order submission: customerId={}, paymentOutcome={}, lines={}",
+          request.getCustomerId(), request.getPaymentOutcome(),
+          request.getLines() == null ? 0 : request.getLines().size());
+      var lines = request.getLines().stream().map(line -> {
+        if (line == null || line.getQuantity() == null) {
+          throw new OrderFailure(OrderFailure.Reason.INVALID_ORDER, "Each line requires a product and quantity");
+        }
+        return new PurchaseOrder.Item(line.getProductId(), line.getQuantity());
+      }).toList();
+      var order = orders.submit(orderId, request.getCustomerId(),
+          PurchaseOrder.PaymentOutcome.valueOf(request.getPaymentOutcome().name()), lines);
+      LOG.info("Order accepted: status={}, total={}", order.status(), order.total());
+      return RestResponse.status(RestResponse.Status.ACCEPTED, toResponse(order));
+    }
   }
 
   @Override
   public RestResponse<OrderResponse> getOrder(UUID orderId) {
-    return RestResponse.ok(toResponse(orders.get(orderId)));
+    try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
+      var order = orders.get(orderId);
+      LOG.debug("Order retrieved: status={}", order.status());
+      return RestResponse.ok(toResponse(order));
+    }
   }
 
   @ServerExceptionMapper
   Response error(OrderFailure exception) {
+    LOG.warn("Order request failed: reason={}, message={}", exception.reason(), exception.getMessage());
     var status = switch (exception.reason()) {
       case INVALID_ORDER -> Response.Status.BAD_REQUEST;
       case ORDER_NOT_FOUND -> Response.Status.NOT_FOUND;
