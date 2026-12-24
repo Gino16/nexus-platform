@@ -2,7 +2,7 @@ package io.nexus.inventory.infrastructure.adapter.in.rest;
 
 import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
-import io.nexus.inventory.domain.InventoryException;
+import io.nexus.inventory.domain.exception.InventoryException;
 import io.nexus.inventory.infrastructure.adapter.in.rest.generated.model.ErrorResponse;
 import io.quarkus.hibernate.validator.runtime.jaxrs.ResteasyReactiveViolationException;
 import jakarta.validation.ElementKind;

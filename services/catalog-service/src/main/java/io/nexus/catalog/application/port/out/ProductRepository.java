@@ -1,6 +1,6 @@
 package io.nexus.catalog.application.port.out;
 
-import io.nexus.catalog.application.port.in.ProductPage;
+import io.nexus.catalog.application.model.ProductPage;
 import io.nexus.catalog.domain.model.Product;
 import java.math.BigDecimal;
 import java.util.List;

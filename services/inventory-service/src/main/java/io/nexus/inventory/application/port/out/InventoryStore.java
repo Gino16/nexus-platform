@@ -1,7 +1,7 @@
 package io.nexus.inventory.application.port.out;
 
-import io.nexus.inventory.domain.Reservation;
-import io.nexus.inventory.domain.Stock;
+import io.nexus.inventory.domain.model.Reservation;
+import io.nexus.inventory.domain.model.Stock;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;

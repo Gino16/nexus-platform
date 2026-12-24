@@ -1,6 +1,6 @@
 package io.nexus.catalog.infrastructure.adapter.out.persistence;
 
-import io.nexus.catalog.application.port.in.ProductPage;
+import io.nexus.catalog.application.model.ProductPage;
 import io.nexus.catalog.application.port.out.ProductRepository;
 import io.nexus.catalog.domain.model.Product;
 import jakarta.enterprise.context.ApplicationScoped;

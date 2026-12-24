@@ -1,9 +1,9 @@
 package io.nexus.catalog.infrastructure.adapter.in.rest;
 
+import io.nexus.catalog.application.model.ProductPage;
 import io.nexus.catalog.application.port.in.CreateProductUseCase;
 import io.nexus.catalog.application.port.in.GetProductByIdUseCase;
 import io.nexus.catalog.application.port.in.ListActiveProductsUseCase;
-import io.nexus.catalog.application.port.in.ProductPage;
 import io.nexus.catalog.application.port.in.ProductSearch;
 import io.nexus.catalog.application.port.in.UpdateProductByIdUseCase;
 import io.nexus.catalog.domain.model.Product;

@@ -1,8 +1,8 @@
 package io.nexus.inventory.infrastructure.adapter.out.persistence;
 
 import io.nexus.inventory.application.port.out.InventoryStore;
-import io.nexus.inventory.domain.Reservation;
-import io.nexus.inventory.domain.Stock;
+import io.nexus.inventory.domain.model.Reservation;
+import io.nexus.inventory.domain.model.Stock;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.LockModeType;
@@ -41,7 +41,7 @@ public class PostgresInventoryStore implements InventoryStore {
     @Override
     public Optional<Stock> findStock(UUID productId, boolean lock) {
       return stocks.findByIdOptional(productId, lockMode(lock))
-          .map(entity -> new Stock(entity.productId, entity.available, entity.reserved));
+          .map(InventoryPersistenceMapper::toDomain);
     }
 
     @Override
@@ -60,17 +60,14 @@ public class PostgresInventoryStore implements InventoryStore {
     public void insertReservationLines(Reservation reservation) {
       ReservationEntity entity = reservations.findById(reservation.orderId());
       for (Reservation.Line line : reservation.lines()) {
-        entity.lines.add(new ReservationEntity.Line(line.productId(), line.quantity()));
+        entity.lines.add(InventoryPersistenceMapper.toEntityLine(line));
       }
     }
 
     @Override
     public Optional<Reservation> findReservation(UUID orderId, boolean lock) {
       return reservations.findByIdOptional(orderId, lockMode(lock))
-          .map(entity -> new Reservation(entity.orderId, Reservation.Status.valueOf(entity.status),
-              entity.lines.stream()
-                  .map(line -> new Reservation.Line(line.productId(), line.quantity()))
-                  .toList()));
+          .map(InventoryPersistenceMapper::toDomain);
     }
 
     @Override

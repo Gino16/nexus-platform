@@ -7,7 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.nexus.catalog.application.port.in.ProductPage;
+import io.nexus.catalog.application.model.ProductPage;
 import io.nexus.catalog.application.port.in.ProductSearch;
 import io.nexus.catalog.application.port.out.ProductRepository;
 import io.nexus.catalog.application.usecase.CreateProductService;
