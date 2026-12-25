@@ -2,13 +2,17 @@ openapi: 3.0.3
 info:
   title: NEXUS Catalog API
   version: 1.0.0
-  description: Contract for creating, retrieving, and listing active catalog products.
+  description: >-
+    Contract for managing the NEXUS product catalog, including creating,
+    updating, retrieving, and listing active products with filtering and
+    pagination. All product prices are expressed in Peruvian Sol (PEN) with two
+    decimal places.
 servers:
   - url: /api/v1
-    description: NEXUS API v1
+    description: NEXUS Catalog API v1 base path
 tags:
   - name: Products
-    description: Product catalog operations
+    description: Operations for creating, updating, and querying catalog products.
 paths:
   /products:
     post:
@@ -16,19 +20,22 @@ paths:
         - Products
       operationId: createProduct
       summary: Create a product
-      description: Creates a product in active status.
+      description: >-
+        Creates a new catalog product in active status with a server-generated
+        UUID and returns its canonical URL in the Location header.
       requestBody:
         required: true
+        description: Product attributes required to register a new catalog item.
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateProductRequest'
       responses:
         '201':
-          description: Product created
+          description: Product created successfully in active status.
           headers:
             Location:
-              description: URL of the created product
+              description: Canonical URL of the newly created product resource.
               schema:
                 type: string
                 format: uri-reference
@@ -37,7 +44,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductResponse'
         '400':
-          description: The request is invalid
+          description: The request body is malformed or contains invalid product fields.
           content:
             application/json:
               schema:
@@ -47,6 +54,10 @@ paths:
         - Products
       operationId: listActiveProducts
       summary: List active products
+      description: >-
+        Returns a paginated list of active catalog products ordered by name and
+        ID. Supports optional filtering by case-insensitive name substring and
+        inclusive PEN price bounds. Inactive products are excluded.
       parameters:
         - name: page
           in: query
@@ -84,10 +95,10 @@ paths:
             minimum: 0
       responses:
         '200':
-          description: Page of active products ordered by name and ID
+          description: Page of active products ordered by name and ID.
           headers:
             X-Has-Next:
-              description: Whether another page of matching products exists
+              description: Whether another page of matching products exists.
               schema:
                 type: boolean
           content:
@@ -95,7 +106,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductListResponse'
         '400':
-          description: Invalid pagination parameters or price range
+          description: Invalid pagination parameters, non-numeric filters, or invalid price range (e.g. minPrice > maxPrice).
           content:
             application/json:
               schema:
@@ -106,23 +117,26 @@ paths:
         - Products
       operationId: getProductById
       summary: Retrieve an active product
+      description: >-
+        Retrieves a single active product by its unique identifier. Inactive
+        products are hidden from public catalog reads and return 404.
       parameters:
         - name: productId
           in: path
           required: true
-          description: Unique identifier of the product
+          description: Unique identifier (UUID) of the product to retrieve.
           schema:
             type: string
             format: uuid
       responses:
         '200':
-          description: Product found
+          description: Active product found and returned.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductResponse'
         '404':
-          description: No active product was found for the given ID
+          description: No active product was found for the given ID.
           content:
             application/json:
               schema:
@@ -132,36 +146,40 @@ paths:
         - Products
       operationId: updateProduct
       summary: Update a product
-      description: Updates the name, description, price, and active status of an existing product.
+      description: >-
+        Replaces the name, description, price, and active status of an existing
+        product. Price changes apply only to future orders and do not modify
+        existing order snapshots.
       parameters:
         - name: productId
           in: path
           required: true
-          description: Unique identifier of the product
+          description: Unique identifier (UUID) of the product to update.
           schema:
             type: string
             format: uuid
       requestBody:
         required: true
+        description: Full replacement payload for the product's mutable attributes.
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateProductRequest'
       responses:
         '200':
-          description: Product updated
+          description: Product updated successfully.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductResponse'
         '400':
-          description: The request is invalid
+          description: The request body is malformed or contains invalid product fields.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: No product was found for the given ID
+          description: No product was found for the given ID.
           content:
             application/json:
               schema:
@@ -170,6 +188,7 @@ components:
   schemas:
     CreateProductRequest:
       type: object
+      description: Payload used to create a new active catalog product.
       additionalProperties: false
       required:
         - name
@@ -192,6 +211,7 @@ components:
           description: Product price in PEN, with two decimal places.
     ProductResponse:
       type: object
+      description: Representation of a catalog product.
       additionalProperties: false
       required:
         - id
@@ -203,10 +223,13 @@ components:
         id:
           type: string
           format: uuid
+          description: Unique identifier of the product.
         name:
           type: string
+          description: Display name of the product.
         description:
           type: string
+          description: Detailed description of the product.
         price:
           type: number
           minimum: 0
@@ -214,19 +237,24 @@ components:
           description: Product price in PEN, with two decimal places.
         active:
           type: boolean
+          description: Whether the product is active and available for purchase.
     ProductListResponse:
       type: object
+      description: Paginated list of active products along with pagination metadata.
       additionalProperties: false
       required: [data, pageData]
       properties:
         data:
           type: array
+          description: Active products belonging to the requested page.
           items:
             $ref: '#/components/schemas/ProductResponse'
         pageData:
+          description: Pagination metadata for the returned slice.
           $ref: '#/components/schemas/PageData'
     PageData:
       type: object
+      description: Pagination metadata describing the current page and total matching records.
       additionalProperties: false
       required: [pageNumber, totalRecords, hasNextPage]
       properties:
@@ -244,6 +272,7 @@ components:
           description: Whether another page of matching products exists.
     UpdateProductRequest:
       type: object
+      description: Payload used to replace an existing product's attributes and active status.
       additionalProperties: false
       required:
         - name
@@ -270,6 +299,7 @@ components:
           description: Whether the product is visible in public catalog reads.
     ErrorResponse:
       type: object
+      description: Standard error payload returned by the Catalog API.
       additionalProperties: false
       required:
         - code

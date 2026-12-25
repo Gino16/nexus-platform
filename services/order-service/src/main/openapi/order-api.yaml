@@ -2,80 +2,158 @@ openapi: 3.0.3
 info:
   title: NEXUS Orders
   version: 1.0.0
+  description: >-
+    Contract for submitting and consulting purchase orders in the NEXUS
+    platform. Order submission validates active catalog products, captures
+    immutable unit-price snapshots in PEN, and triggers an asynchronous saga
+    coordinating inventory reservation and simulated payment authorization.
 servers:
   - url: /api/v1
+    description: NEXUS Orders API v1 base path
 tags:
   - name: Orders
+    description: Operations for submitting purchase orders and checking their processing status.
 paths:
   /orders/{orderId}:
     put:
       tags: [Orders]
       operationId: submitOrder
       summary: Submit a purchase order with a client-generated ID for retries
+      description: >-
+        Accepts a purchase order identified by a client-generated UUID. Resolves
+        active product prices from the catalog service, persists the order in
+        PENDING status with unit-price snapshots, and schedules asynchronous
+        inventory reservation and simulated payment processing. Retrying with
+        the same order ID and identical request returns the existing order
+        idempotently; retrying with a different customer, payment outcome, or
+        line set returns 409.
       parameters:
-        - {name: orderId, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: orderId
+          in: path
+          required: true
+          description: Client-generated UUID used as the order identifier and idempotency key.
+          schema: {type: string, format: uuid}
       requestBody:
         required: true
+        description: Customer identifier, simulated payment outcome, and requested product lines.
         content:
           application/json:
             schema: {$ref: '#/components/schemas/OrderRequest'}
       responses:
         '202':
-          description: Order accepted for processing
+          description: Order accepted for asynchronous processing (or existing identical order returned on retry).
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrderResponse'}
-        '400': {description: Invalid order or inactive product}
-        '409': {description: Order ID already used for a different request}
-        '503': {description: Catalog temporarily unavailable}
+        '400':
+          description: Invalid order payload, duplicate products, non-positive quantity, or product not active/found in catalog.
+        '409':
+          description: Order ID was already used for a different customer, payment outcome, or set of lines.
+        '503':
+          description: Catalog service is temporarily unavailable or returned an invalid price response.
     get:
       tags: [Orders]
       operationId: getOrder
+      summary: Retrieve a purchase order by ID
+      description: >-
+        Returns the current status, line items with captured unit-price
+        snapshots, total amount in PEN, creation timestamp, and optional
+        rejection reason for a purchase order.
       parameters:
-        - {name: orderId, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: orderId
+          in: path
+          required: true
+          description: Unique identifier (UUID) of the purchase order to retrieve.
+          schema: {type: string, format: uuid}
       responses:
         '200':
-          description: Current order
+          description: Current state of the purchase order.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrderResponse'}
-        '404': {description: Order not found}
+        '404':
+          description: No purchase order was found for the given ID.
 components:
   schemas:
     OrderRequest:
       type: object
+      description: Payload used to submit a new purchase order.
       required: [customerId, paymentOutcome, lines]
       properties:
-        customerId: {type: string, format: uuid}
-        paymentOutcome: {type: string, enum: [APPROVED, DECLINED]}
+        customerId:
+          type: string
+          format: uuid
+          description: Unique identifier of the customer placing the order.
+        paymentOutcome:
+          type: string
+          enum: [APPROVED, DECLINED]
+          description: Deterministic outcome requested from the simulated payment service.
         lines:
           type: array
           minItems: 1
           maxItems: 100
+          description: Non-empty list of products and quantities to purchase (each product may appear at most once).
           items: {$ref: '#/components/schemas/OrderLineRequest'}
     OrderLineRequest:
       type: object
+      description: A single requested product and quantity in an order submission.
       required: [productId, quantity]
       properties:
-        productId: {type: string, format: uuid}
-        quantity: {type: integer, minimum: 1}
+        productId:
+          type: string
+          format: uuid
+          description: Unique identifier of an active catalog product.
+        quantity:
+          type: integer
+          minimum: 1
+          description: Positive number of units to purchase.
     OrderLineResponse:
       type: object
+      description: A persisted order line including the immutable unit-price snapshot captured at submission time.
       required: [productId, quantity, unitPrice]
       properties:
-        productId: {type: string, format: uuid}
-        quantity: {type: integer}
-        unitPrice: {type: number}
+        productId:
+          type: string
+          format: uuid
+          description: Unique identifier of the ordered product.
+        quantity:
+          type: integer
+          description: Number of units ordered.
+        unitPrice:
+          type: number
+          description: Unit price snapshot in PEN captured from the catalog when the order was submitted.
     OrderResponse:
       type: object
+      description: Representation of a purchase order and its current lifecycle state.
       required: [orderId, customerId, status, total, createdAt, lines]
       properties:
-        orderId: {type: string, format: uuid}
-        customerId: {type: string, format: uuid}
-        status: {type: string, enum: [PENDING, PROCESSING, CONFIRMED, REJECTED]}
-        total: {type: number}
-        createdAt: {type: string, format: date-time}
-        rejectionReason: {type: string}
+        orderId:
+          type: string
+          format: uuid
+          description: Unique identifier of the purchase order.
+        customerId:
+          type: string
+          format: uuid
+          description: Unique identifier of the customer who submitted the order.
+        status:
+          type: string
+          enum: [PENDING, PROCESSING, CONFIRMED, REJECTED]
+          description: >-
+            Current lifecycle state of the order: PENDING (accepted),
+            PROCESSING (reserving inventory / awaiting payment), CONFIRMED
+            (inventory confirmed and payment approved), or REJECTED (inventory
+            unavailable or payment declined).
+        total:
+          type: number
+          description: Total order amount in PEN computed from the line quantities and unit-price snapshots.
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC timestamp indicating when the order was created.
+        rejectionReason:
+          type: string
+          description: Machine-readable reason when status is REJECTED (for example INVENTORY_UNAVAILABLE or PAYMENT_DECLINED).
         lines:
           type: array
+          description: Persisted order lines ordered deterministically by product ID.
           items: {$ref: '#/components/schemas/OrderLineResponse'}

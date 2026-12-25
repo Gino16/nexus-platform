@@ -2,37 +2,111 @@ asyncapi: 3.0.0
 info:
   title: NEXUS simulated payments
   version: 1.0.0
+  description: >-
+    Event contract over Kafka for simulated payment authorization between the
+    order service and the payment service. Messages are keyed by orderId,
+    published via transactional outbox for at-least-once delivery, and handled
+    idempotently by orderId. All monetary amounts use Peruvian Sol (PEN) with
+    two decimal places.
 channels:
   paymentRequests:
     address: nexus.payments.requests.v1
+    description: >-
+      Kafka topic carrying simulated payment authorization requests emitted by
+      order-service after inventory has been reserved and consumed by
+      payment-service.
     messages:
       PaymentRequested:
+        name: PaymentRequested
+        title: Payment authorization requested
+        summary: Requests a deterministic simulated payment authorization for an order.
+        description: >-
+          Published by order-service once all order lines are reserved in
+          inventory. The Kafka record key is the orderId UUID. Retries with an
+          identical payload are processed idempotently by payment-service.
+        contentType: application/json
         payload:
           type: object
+          description: Payload requesting a simulated payment authorization in PEN.
           required: [orderId, amount, currency, requestedOutcome, schemaVersion]
           properties:
-            orderId: { type: string, format: uuid }
-            amount: { type: number, minimum: 0, multipleOf: 0.01 }
-            currency: { type: string, enum: [PEN] }
-            requestedOutcome: { type: string, enum: [APPROVED, DECLINED] }
-            schemaVersion: { type: integer, enum: [1] }
+            orderId:
+              type: string
+              format: uuid
+              description: Unique identifier of the order (also used as the Kafka partition key and idempotency key).
+            amount:
+              type: number
+              minimum: 0
+              multipleOf: 0.01
+              description: Total order amount to authorize in PEN, with two decimal places.
+            currency:
+              type: string
+              enum: [PEN]
+              description: ISO 4217 currency code; only PEN is supported.
+            requestedOutcome:
+              type: string
+              enum: [APPROVED, DECLINED]
+              description: Deterministic outcome to simulate for this order.
+            schemaVersion:
+              type: integer
+              enum: [1]
+              description: Contract schema version (must be 1).
   paymentResults:
     address: nexus.payments.results.v1
+    description: >-
+      Kafka topic carrying simulated payment authorization outcomes emitted by
+      payment-service and consumed by order-service to confirm or reject orders
+      and settle inventory reservations.
     messages:
       PaymentResult:
+        name: PaymentResult
+        title: Payment authorization result
+        summary: Reports the simulated payment authorization outcome for an order.
+        description: >-
+          Published by payment-service from its transactional outbox after
+          persisting the authorization. Consumed by order-service, which
+          verifies the orderId and amount before confirming or rejecting the
+          order.
+        contentType: application/json
         payload:
           type: object
+          description: Payload containing the persisted simulated payment outcome in PEN.
           required: [orderId, amount, currency, outcome, schemaVersion]
           properties:
-            orderId: { type: string, format: uuid }
-            amount: { type: number, minimum: 0, multipleOf: 0.01 }
-            currency: { type: string, enum: [PEN] }
-            outcome: { type: string, enum: [APPROVED, DECLINED] }
-            schemaVersion: { type: integer, enum: [1] }
+            orderId:
+              type: string
+              format: uuid
+              description: Unique identifier of the order (also used as the Kafka partition key).
+            amount:
+              type: number
+              minimum: 0
+              multipleOf: 0.01
+              description: Authorized order amount in PEN, matching the order total with two decimal places.
+            currency:
+              type: string
+              enum: [PEN]
+              description: ISO 4217 currency code; only PEN is supported.
+            outcome:
+              type: string
+              enum: [APPROVED, DECLINED]
+              description: Simulated authorization result (APPROVED confirms the order; DECLINED releases inventory and rejects the order).
+            schemaVersion:
+              type: integer
+              enum: [1]
+              description: Contract schema version (must be 1).
 operations:
   requestAuthorization:
     action: send
     channel: { $ref: '#/channels/paymentRequests' }
+    summary: Publish a payment authorization request
+    description: >-
+      Sent by order-service via its outbox scheduler once inventory reservation
+      succeeds for an order in PROCESSING status.
   receiveAuthorization:
     action: receive
     channel: { $ref: '#/channels/paymentResults' }
+    summary: Consume a payment authorization result
+    description: >-
+      Received by order-service to record the simulated payment outcome on the
+      order, triggering inventory confirmation or release and terminal order
+      transition.
