@@ -16,9 +16,72 @@ quarkus:
   hibernate-orm:
     schema-management:
       strategy: validate
+  rest-client:
+    catalog-api:
+      url: ${CATALOG_URL:http://localhost:8080/api/v1}
+      connect-timeout: ${CATALOG_CONNECT_TIMEOUT:2000}
+      read-timeout: ${CATALOG_READ_TIMEOUT:5000}
+    inventory-api:
+      url: ${INVENTORY_URL:http://localhost:8081/api/v1}
+      connect-timeout: ${INVENTORY_CONNECT_TIMEOUT:2000}
+      read-timeout: ${INVENTORY_READ_TIMEOUT:5000}
+
 nexus:
-  catalog-url: ${CATALOG_URL:http://localhost:8080/api/v1}
-  inventory-url: ${INVENTORY_URL:http://localhost:8081/api/v1}
+  resilience:
+    retry:
+      defaults:
+        enabled: true
+        max-attempts: 3
+        wait-duration: 200ms
+        backoff-multiplier: 2.0
+        retry-on-statuses:
+          - 408
+          - 429
+          - 500
+          - 502
+          - 503
+          - 504
+        retry-on-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - io.vertx.core.http.HttpClosedException
+        ignore-exceptions:
+          - com.fasterxml.jackson.core.JsonProcessingException
+      clients:
+        catalog-api:
+          max-attempts: ${CATALOG_RETRY_MAX_ATTEMPTS:3}
+          wait-duration: ${CATALOG_RETRY_WAIT_DURATION:200ms}
+        inventory-api:
+          max-attempts: ${INVENTORY_RETRY_MAX_ATTEMPTS:3}
+          wait-duration: ${INVENTORY_RETRY_WAIT_DURATION:200ms}
+    circuit-breaker:
+      defaults:
+        enabled: true
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50.0
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        record-on-statuses:
+          - 408
+          - 429
+          - 500
+          - 502
+          - 503
+          - 504
+        record-on-exceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - io.vertx.core.http.HttpClosedException
+        ignore-exceptions:
+          - com.fasterxml.jackson.core.JsonProcessingException
+      clients:
+        catalog-api:
+          failure-rate-threshold: ${CATALOG_CB_FAILURE_RATE_THRESHOLD:50.0}
+          wait-duration-in-open-state: ${CATALOG_CB_WAIT_DURATION_IN_OPEN_STATE:15s}
+        inventory-api:
+          failure-rate-threshold: ${INVENTORY_CB_FAILURE_RATE_THRESHOLD:50.0}
+          wait-duration-in-open-state: ${INVENTORY_CB_WAIT_DURATION_IN_OPEN_STATE:15s}
 
 kafka:
   bootstrap:
