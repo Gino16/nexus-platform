@@ -18,6 +18,8 @@ NEXUS is an educational portfolio project demonstrating a cloud-native commerce 
 
 ## Current implementation
 
+All four services follow a consistent hexagonal package structure (`domain.model`, `domain.exception`, `application.port.in`, `application.port.out`, `application.usecase`, `infrastructure.adapter.in.*`, `infrastructure.adapter.out.*`, and `infrastructure.config`) with dedicated persistence mappers, documented OpenAPI/AsyncAPI contracts, and `src/main/docker/Dockerfile.*` definitions for JVM and native builds.
+
 ### Catalog service
 
 - Application use cases and ports support creating and updating products, looking up active products by ID, and listing active products with filters and pagination.
@@ -41,9 +43,13 @@ See the [inventory service README](../services/inventory-service/README.md).
 ### Order service
 
 `services/order-service` stores price snapshots and coordinates inventory and simulated payment.
-Checkout uses HTTP to read catalog prices and to reserve, confirm, or release inventory. A background
-worker advances persisted orders, and a transactional outbox records payment requests and terminal
-events for Kafka publication. A consumer in the order service logs `OrderConfirmed` and `OrderRejected`.
+It exposes `PUT /api/v1/orders/{orderId}`, `GET /api/v1/orders/{orderId}`, and paginated
+`GET /api/v1/orders` (with optional `customerId` and `status` filters).
+Checkout uses Quarkus REST Client with externalized Resilience4j retries and circuit breakers
+(`nexus.resilience.*` in `application.yml`) to read catalog prices and to reserve, confirm, or
+release inventory. A background scheduler advances persisted orders, and a transactional outbox
+records payment requests and terminal events for Kafka publication. A consumer in the order service
+logs `OrderConfirmed` and `OrderRejected`.
 The checkout startup instructions and integration tests are in the [order service README](../services/order-service/README.md).
 
 ### Payment service

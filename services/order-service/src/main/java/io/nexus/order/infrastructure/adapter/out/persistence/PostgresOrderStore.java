@@ -1,5 +1,6 @@
 package io.nexus.order.infrastructure.adapter.out.persistence;
 
+import io.nexus.order.application.model.OrderPage;
 import io.nexus.order.application.port.out.OrderEventPublisher;
 import io.nexus.order.application.port.out.OrderOutboxStore;
 import io.nexus.order.application.port.out.OrderStore;
@@ -34,6 +35,17 @@ public class PostgresOrderStore implements OrderStore, OrderOutboxStore {
   @Transactional
   public Optional<PurchaseOrder> find(UUID id) {
     return repository.findByIdOptional(id).map(OrderPersistenceMapper::toDomain);
+  }
+
+  @Override
+  @Transactional
+  public OrderPage findOrders(UUID customerId, PurchaseOrder.Status status, int offset, int limit) {
+    var query = repository.findOrders(customerId, status == null ? null : status.name());
+    long totalRecords = query.count();
+    List<PurchaseOrder> orders = query.range(offset, offset + limit - 1).list().stream()
+        .map(OrderPersistenceMapper::toDomain)
+        .toList();
+    return new OrderPage(orders, totalRecords, totalRecords > (long) offset + limit);
   }
 
   @Override

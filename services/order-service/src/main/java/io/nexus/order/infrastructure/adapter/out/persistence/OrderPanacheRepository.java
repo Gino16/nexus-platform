@@ -1,9 +1,12 @@
 package io.nexus.order.infrastructure.adapter.out.persistence;
 
+import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +24,21 @@ public class OrderPanacheRepository implements PanacheRepositoryBase<OrderEntity
         .setParameter("payment", paymentOutcome)
         .setParameter("created", createdAt)
         .executeUpdate();
+  }
+
+  PanacheQuery<OrderEntity> findOrders(UUID customerId, String status) {
+    StringBuilder query = new StringBuilder("1 = 1");
+    Map<String, Object> parameters = new HashMap<>();
+    if (customerId != null) {
+      query.append(" and customerId = :customerId");
+      parameters.put("customerId", customerId);
+    }
+    if (status != null) {
+      query.append(" and status = :status");
+      parameters.put("status", status);
+    }
+    query.append(" order by createdAt desc, id desc");
+    return find(query.toString(), parameters);
   }
 
   List<UUID> findPendingIds(OffsetDateTime now) {

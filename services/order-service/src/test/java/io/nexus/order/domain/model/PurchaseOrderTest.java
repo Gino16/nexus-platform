@@ -1,6 +1,7 @@
 package io.nexus.order.domain.model;
 
 import static io.nexus.order.domain.model.PurchaseOrder.PaymentOutcome.APPROVED;
+import static io.nexus.order.domain.model.PurchaseOrder.PaymentOutcome.DECLINED;
 import static io.nexus.order.domain.model.PurchaseOrder.Status.CONFIRMED;
 import static io.nexus.order.domain.model.PurchaseOrder.Status.PENDING;
 import static io.nexus.order.domain.model.PurchaseOrder.Status.PROCESSING;
@@ -8,6 +9,7 @@ import static io.nexus.order.domain.model.PurchaseOrder.Status.REJECTED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.nexus.order.domain.model.PurchaseOrder.Item;
@@ -87,6 +89,38 @@ class PurchaseOrderTest {
     assertTrue(requested.paymentRequested());
     assertNull(requested.paymentResult());
     assertEquals(PROCESSING, requested.status());
+  }
+
+  @Test
+  void recordsPaymentResultWhenRequestedAndAmountMatches() {
+    // Arrange
+    PurchaseOrder requested = sampleOrder(PROCESSING).requestPayment();
+
+    // Act
+    PurchaseOrder recorded = requested.recordPayment(new BigDecimal("10.00"), APPROVED);
+    PurchaseOrder idempotent = recorded.recordPayment(new BigDecimal("10.0"), APPROVED);
+
+    // Assert
+    assertEquals(APPROVED, recorded.paymentResult());
+    assertEquals(APPROVED, idempotent.paymentResult());
+  }
+
+  @Test
+  void rejectsPaymentResultWhenNotRequestedAmountMismatchesOrOutcomeConflicts() {
+    // Arrange
+    PurchaseOrder notRequested = sampleOrder(PROCESSING);
+    PurchaseOrder requested = notRequested.requestPayment();
+    PurchaseOrder approved = requested.recordPayment(new BigDecimal("10.00"), APPROVED);
+
+    // Act & Assert
+    assertThrows(IllegalArgumentException.class,
+        () -> notRequested.recordPayment(new BigDecimal("10.00"), APPROVED));
+    assertThrows(IllegalArgumentException.class,
+        () -> requested.recordPayment(new BigDecimal("9.99"), APPROVED));
+    assertThrows(IllegalArgumentException.class,
+        () -> requested.recordPayment(new BigDecimal("10.00"), null));
+    assertThrows(IllegalArgumentException.class,
+        () -> approved.recordPayment(new BigDecimal("10.00"), DECLINED));
   }
 
   private static PurchaseOrder sampleOrder(PurchaseOrder.Status status) {

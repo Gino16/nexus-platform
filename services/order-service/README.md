@@ -17,13 +17,23 @@ bash ./mvnw -pl services/payment-service quarkus:dev -Ddebug=5008
 ```
 
 Submit a request to `PUT /api/v1/orders/{orderId}` with a new UUID, a customer UUID, an outcome of
-`APPROVED` or `DECLINED`, and a list of product IDs and quantities. The API returns `202` and
-`GET /api/v1/orders/{orderId}` returns the current state. Reuse the same order ID and body on retry.
+`APPROVED` or `DECLINED`, and a list of product IDs and quantities. The API returns `202`,
+`GET /api/v1/orders/{orderId}` returns the current state, and `GET /api/v1/orders` returns a
+paginated list of orders (zero-based `page`, `size`, optional `customerId` and `status` filters,
+ordered newest first, with `pageData` and `X-Has-Next`). Reuse the same order ID and body on retry.
 The corresponding products must be active in catalog and have stock registered in inventory.
 
-Order processing retries transient upstream errors. The worker uses inventory's idempotent reserve,
-confirm, and release endpoints, and stores a terminal notification event in the same transaction as
-the order state. The outbox publisher sends terminal events to Kafka. A subscriber in the notification consumer group logs each event. The checkout uses HTTP for catalog and inventory, and Kafka to request and receive [simulated payments](../payment-service/README.md). Orders wait in `PROCESSING` while payment is unavailable. Keycloak authentication and customer ownership checks remain pending. The order API is bound to loopback by default for local use.
+Order processing retries transient upstream errors using **Quarkus REST Client** with externalized
+**Resilience4j** retry and circuit breaker policies (`nexus.resilience.retry.*` and
+`nexus.resilience.circuit-breaker.*` in `src/main/resources/application.yml`), allowing HTTP status
+codes, exception classes, retry counts, backoff, and circuit breaker thresholds to be tuned without
+recompiling. The worker uses inventory's idempotent reserve, confirm, and release endpoints, and
+stores a terminal notification event in the same transaction as the order state. The outbox
+publisher sends terminal events to Kafka. A subscriber in the notification consumer group logs each
+event. The checkout uses HTTP for catalog and inventory, and Kafka to request and receive
+[simulated payments](../payment-service/README.md). Orders wait in `PROCESSING` while payment is
+unavailable. Keycloak authentication and customer ownership checks remain pending. The order API is
+bound to loopback by default for local use.
 
 Run the checkout tests with all four services running:
 
@@ -53,4 +63,14 @@ Inspect the topic from the repository root:
 docker compose -f devops/compose.yaml exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server kafka:29092 --topic nexus.orders.events.v1 --from-beginning \
   --property print.key=true --timeout-ms 5000
+```
+
+## Container packaging
+
+Container build definitions are available under `src/main/docker/` (`Dockerfile.jvm`,
+`Dockerfile.native`, `Dockerfile.native-micro`, exposing port `8082`):
+
+```bash
+./mvnw -pl services/order-service package -DskipTests
+docker build -f services/order-service/src/main/docker/Dockerfile.jvm -t nexus/order-service-jvm services/order-service
 ```

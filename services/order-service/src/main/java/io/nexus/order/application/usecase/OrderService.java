@@ -1,6 +1,9 @@
 package io.nexus.order.application.usecase;
 
+import io.nexus.order.application.model.OrderPage;
 import io.nexus.order.application.port.in.GetOrderUseCase;
+import io.nexus.order.application.port.in.ListOrdersUseCase;
+import io.nexus.order.application.port.in.OrderSearch;
 import io.nexus.order.application.port.in.ProcessOrderUseCase;
 import io.nexus.order.application.port.in.RecordPaymentResultUseCase;
 import io.nexus.order.application.port.in.SubmitOrderUseCase;
@@ -18,10 +21,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
-public class OrderService implements SubmitOrderUseCase, GetOrderUseCase, ProcessOrderUseCase,
-    RecordPaymentResultUseCase {
+public class OrderService implements SubmitOrderUseCase, GetOrderUseCase, ListOrdersUseCase,
+    ProcessOrderUseCase, RecordPaymentResultUseCase {
 
   private final OrderStore store;
   private final CatalogPort catalog;
@@ -58,6 +62,16 @@ public class OrderService implements SubmitOrderUseCase, GetOrderUseCase, Proces
   @Override
   public PurchaseOrder get(UUID id) {
     return store.find(id).orElseThrow(() -> new OrderFailure(Reason.ORDER_NOT_FOUND, "Order not found"));
+  }
+
+  @Override
+  public OrderPage list(OrderSearch search) {
+    Objects.requireNonNull(search, "search must not be null");
+    return store.findOrders(
+        search.customerId(),
+        search.status(),
+        search.page() * search.size(),
+        search.size());
   }
 
   @Override

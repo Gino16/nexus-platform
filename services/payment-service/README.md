@@ -23,3 +23,13 @@ Configure the same values in both services.
 
 Messages that fail processing are retried on Kafka retry topics. After exhausting retries, they
 are routed to the corresponding requests or results topic with the `.dead-letter` suffix.
+
+## Container packaging
+
+Container build definitions are available under `src/main/docker/` (`Dockerfile.jvm`,
+`Dockerfile.native`, `Dockerfile.native-micro`):
+
+```bash
+./mvnw -pl services/payment-service package -DskipTests
+docker build -f services/payment-service/src/main/docker/Dockerfile.jvm -t nexus/payment-service-jvm services/payment-service
+```

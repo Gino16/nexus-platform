@@ -129,9 +129,14 @@ public class HttpResilienceExecutor {
           "wait-duration must not be negative for retry client " + clientName);
     }
 
-    IntervalFunction intervalFunction = backoffMultiplier > 1.0 && !waitDuration.isZero()
-        ? IntervalFunction.ofExponentialBackoff(waitDuration, backoffMultiplier)
-        : IntervalFunction.of(waitDuration);
+    IntervalFunction intervalFunction;
+    if (waitDuration.isZero()) {
+      intervalFunction = attempt -> 0L;
+    } else if (backoffMultiplier > 1.0) {
+      intervalFunction = IntervalFunction.ofExponentialBackoff(waitDuration, backoffMultiplier);
+    } else {
+      intervalFunction = IntervalFunction.of(waitDuration);
+    }
 
     Predicate<Throwable> retryPredicate = buildFailurePredicate(
         retryOnStatuses, retryOnExceptions, ignoreExceptions);

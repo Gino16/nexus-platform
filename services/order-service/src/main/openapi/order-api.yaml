@@ -3,8 +3,8 @@ info:
   title: NEXUS Orders
   version: 1.0.0
   description: >-
-    Contract for submitting and consulting purchase orders in the NEXUS
-    platform. Order submission validates active catalog products, captures
+    Contract for submitting, listing, and consulting purchase orders in the
+    NEXUS platform. Order submission validates active catalog products, captures
     immutable unit-price snapshots in PEN, and triggers an asynchronous saga
     coordinating inventory reservation and simulated payment authorization.
 servers:
@@ -12,8 +12,59 @@ servers:
     description: NEXUS Orders API v1 base path
 tags:
   - name: Orders
-    description: Operations for submitting purchase orders and checking their processing status.
+    description: Operations for submitting purchase orders, listing orders, and checking their processing status.
 paths:
+  /orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: List purchase orders
+      description: >-
+        Returns a paginated list of purchase orders ordered by newest first
+        (createdAt descending, then orderId descending). Supports optional
+        filtering by customerId and order lifecycle status.
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index. The response reports the page number starting at 1.
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            maximum: 1000000
+        - name: size
+          in: query
+          description: Maximum number of orders returned per page.
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: customerId
+          in: query
+          description: Optional customer UUID filter to list orders belonging to a specific customer.
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Optional lifecycle status filter (PENDING, PROCESSING, CONFIRMED, REJECTED).
+          schema:
+            type: string
+            enum: [PENDING, PROCESSING, CONFIRMED, REJECTED]
+      responses:
+        '200':
+          description: Page of purchase orders matching the filters.
+          headers:
+            X-Has-Next:
+              description: Whether another page of matching orders exists.
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderListResponse'}
+        '400':
+          description: Invalid pagination parameters, malformed UUID, or unsupported status filter.
   /orders/{orderId}:
     put:
       tags: [Orders]
@@ -157,3 +208,34 @@ components:
           type: array
           description: Persisted order lines ordered deterministically by product ID.
           items: {$ref: '#/components/schemas/OrderLineResponse'}
+    OrderListResponse:
+      type: object
+      description: Paginated list of purchase orders along with pagination metadata.
+      additionalProperties: false
+      required: [data, pageData]
+      properties:
+        data:
+          type: array
+          description: Purchase orders belonging to the requested page.
+          items: {$ref: '#/components/schemas/OrderResponse'}
+        pageData:
+          description: Pagination metadata for the returned slice.
+          $ref: '#/components/schemas/PageData'
+    PageData:
+      type: object
+      description: Pagination metadata describing the current page and total matching orders.
+      additionalProperties: false
+      required: [pageNumber, totalRecords, hasNextPage]
+      properties:
+        pageNumber:
+          type: integer
+          minimum: 1
+          description: One-based number of the requested page.
+        totalRecords:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total number of orders matching the filters across all pages.
+        hasNextPage:
+          type: boolean
+          description: Whether another page of matching orders exists.

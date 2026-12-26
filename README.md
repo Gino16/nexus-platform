@@ -11,7 +11,8 @@ NEXUS is an educational portfolio project demonstrating the design, implementati
 - **Maven Multi-Module Monorepo** ([ADR-001](documentation/architecture/adr/ADR-001-Monorepo.md)) with shared Maven Wrapper (`mvnw` / `mvnw.cmd`).
 - **Hexagonal Architecture (Ports & Adapters)** ([ADR-002](documentation/architecture/adr/ADR-002-Hexagonal-architecture.md)): domain and application logic stay independent of Quarkus, Panache, JPA, HTTP, and Kafka.
 - **Database per Microservice** ([ADR-003](documentation/architecture/adr/ADR-003-Microservices-data-ownership.md)): each service owns its own PostgreSQL database and Flyway migrations.
-- **Contract-First APIs**: OpenAPI 3 specs (`src/main/openapi/*.yaml`) generate JAX-RS interfaces and DTOs at build time.
+- **Contract-First APIs**: Documented OpenAPI 3 specs (`src/main/openapi/*.yaml`) generate JAX-RS interfaces and DTOs at build time; Kafka payment events are documented in AsyncAPI 3 (`documentation/architecture/integrations/payment-events.yaml`).
+- **Resilient Service-to-Service HTTP**: `order-service` calls `catalog-service` and `inventory-service` through Quarkus REST Client with externalized Resilience4j retries and circuit breakers (`application.yml`).
 - **Event-Driven Integration, Saga & Transactional Outbox** ([ADR-004](documentation/architecture/adr/ADR-004-Event-driven-architecture.md), [ADR-006](documentation/architecture/adr/ADR-006-Saga-pattern.md), [ADR-007](documentation/architecture/adr/ADR-007-Transactional-outboox.md)):
   - Checkout snapshots active product prices from Catalog over HTTP, reserves/confirms/releases stock in Inventory over HTTP (idempotently by `orderId`), and coordinates simulated payments and terminal order notifications (`OrderConfirmed` / `OrderRejected`) asynchronously via Kafka with retry topics and dead-letter queues.
   - See [Order Flow](documentation/architecture/integrations/order-flow.md) and [C4 Level 2 Containers](documentation/architecture/c4/level2-containers.md).
@@ -24,7 +25,7 @@ NEXUS is an educational portfolio project demonstrating the design, implementati
 | --- | --- | --- | --- | --- |
 | `catalog-service` | `8080` | `5432` (`nexus_catalog`) | Product catalog CRUD, filtering, and pagination | [README](services/catalog-service/README.md) |
 | `inventory-service` | `8081` | `5433` (`nexus_inventory`) | Stock registration, adjustments, and atomic idempotent reservations | [README](services/inventory-service/README.md) |
-| `order-service` | `8082` | `5434` (`nexus_order`) | Checkout saga orchestration, transactional outbox, and notification consumer | [README](services/order-service/README.md) |
+| `order-service` | `8082` | `5434` (`nexus_order`) | Order submission, paginated listing, checkout saga orchestration, outbox, and notification consumer | [README](services/order-service/README.md) |
 | `payment-service` | Kafka only | `5435` (`nexus_payment`) | Simulated payment authorization (`APPROVED` / `DECLINED`) in PEN | [README](services/payment-service/README.md) |
 
 ---
@@ -168,4 +169,4 @@ docker compose -f devops/compose.yaml exec kafka /opt/kafka/bin/kafka-console-co
 - [ ] **Identity & Access Management ([ADR-005](documentation/architecture/adr/ADR-005-Identity-Access-Management.md)):** Keycloak integration (OAuth2/OIDC), `CUSTOMER` / `ADMIN` role enforcement, and order ownership validation.
 - [ ] **CI Pipeline:** GitHub Actions workflow to build and run automated tests.
 - [ ] **Observability:** Structured JSON logs, correlation ID propagation, and OpenTelemetry tracing.
-- [ ] **Cloud Deployment:** Container images for all services, Kubernetes manifests, and Helm charts.
+- [ ] **Cloud Deployment:** Kubernetes manifests and Helm charts (JVM and native Dockerfiles are ready in all four services).

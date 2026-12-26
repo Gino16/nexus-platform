@@ -21,6 +21,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.nexus.order.application.model.OrderPage;
+import io.nexus.order.application.port.in.OrderSearch;
 import io.nexus.order.application.port.out.CatalogPort;
 import io.nexus.order.application.port.out.InventoryPort;
 import io.nexus.order.application.port.out.OrderStore;
@@ -301,6 +303,68 @@ class OrderServiceTest {
     assertEquals(REJECTED, next.get().status());
     assertEquals("PAYMENT_DECLINED", next.get().rejectionReason());
     verify(inventory).settle(orderId, false);
+  }
+
+  @Test
+  void listsPaginatedOrdersWithComputedOffsetAndFilters() {
+    // Arrange
+    UUID customerId = UUID.randomUUID();
+    OrderSearch search = new OrderSearch(2, 10, customerId, CONFIRMED);
+    OrderPage expected = new OrderPage(
+        List.of(sampleOrder(UUID.randomUUID(), CONFIRMED, true, APPROVED)), 25L, true);
+    when(store.findOrders(customerId, CONFIRMED, 20, 10)).thenReturn(expected);
+
+    // Act
+    OrderPage result = orderService.list(search);
+
+    // Assert
+    assertEquals(expected, result);
+    verify(store).findOrders(customerId, CONFIRMED, 20, 10);
+  }
+
+  @Test
+  void rejectsInvalidPaginationInOrderSearch() {
+    // Arrange & Act
+    OrderFailure negativePage = assertThrows(OrderFailure.class,
+        () -> new OrderSearch(-1, 20, null, null));
+    OrderFailure zeroSize = assertThrows(OrderFailure.class,
+        () -> new OrderSearch(0, 0, null, null));
+    OrderFailure oversizedPage = assertThrows(OrderFailure.class,
+        () -> new OrderSearch(0, 101, null, null));
+
+    // Assert
+    assertEquals(INVALID_ORDER, negativePage.reason());
+    assertEquals(INVALID_ORDER, zeroSize.reason());
+    assertEquals(INVALID_ORDER, oversizedPage.reason());
+  }
+
+  @Test
+  void recordsPaymentResultThroughOrderAdvance() {
+    // Arrange
+    UUID orderId = UUID.randomUUID();
+    PurchaseOrder waiting = sampleOrder(orderId, PROCESSING, true, null);
+    AtomicReference<PurchaseOrder> next = stubAdvance(orderId, waiting);
+
+    // Act
+    orderService.recordPayment(orderId, new BigDecimal("30.00"), APPROVED);
+
+    // Assert
+    assertEquals(APPROVED, next.get().paymentResult());
+  }
+
+  @Test
+  void findsPendingOrdersAndDefersFailedOrder() {
+    // Arrange
+    UUID orderId = UUID.randomUUID();
+    when(store.pending()).thenReturn(List.of(orderId));
+
+    // Act
+    List<UUID> pending = orderService.findPendingOrders();
+    orderService.defer(orderId);
+
+    // Assert
+    assertEquals(List.of(orderId), pending);
+    verify(store).defer(orderId);
   }
 
   private AtomicReference<PurchaseOrder> stubAdvance(UUID orderId, PurchaseOrder current) {

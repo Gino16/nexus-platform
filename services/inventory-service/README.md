@@ -38,3 +38,13 @@ python3 services/inventory-service/src/test/integration/test_inventory.py
 
 Set `INVENTORY_BASE_URL` if the API runs at a different address. The scenarios use fresh UUIDs
 and leave their stock and reservation records in the database. Run them against a local test database.
+
+## Container packaging
+
+Container build definitions are available under `src/main/docker/` (`Dockerfile.jvm`,
+`Dockerfile.native`, `Dockerfile.native-micro`, exposing port `8081`):
+
+```bash
+./mvnw -pl services/inventory-service package -DskipTests
+docker build -f services/inventory-service/src/main/docker/Dockerfile.jvm -t nexus/inventory-service-jvm services/inventory-service
+```

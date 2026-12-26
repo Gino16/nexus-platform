@@ -1,6 +1,7 @@
 package io.nexus.order.infrastructure.config;
 
 import io.nexus.order.application.port.in.GetOrderUseCase;
+import io.nexus.order.application.port.in.ListOrdersUseCase;
 import io.nexus.order.application.port.in.ProcessOrderUseCase;
 import io.nexus.order.application.port.in.PublishOrderOutboxUseCase;
 import io.nexus.order.application.port.in.RecordPaymentResultUseCase;
@@ -28,6 +29,13 @@ public class OrderConfiguration {
   @Produces
   @ApplicationScoped
   GetOrderUseCase getOrderUseCase(OrderStore store, CatalogPort catalog, InventoryPort inventory) {
+    return new OrderService(store, catalog, inventory);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListOrdersUseCase listOrdersUseCase(OrderStore store, CatalogPort catalog,
+      InventoryPort inventory) {
     return new OrderService(store, catalog, inventory);
   }
 
