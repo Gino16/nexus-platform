@@ -1,6 +1,9 @@
 # Overrides for local hybrid deployment:
 # infrastructure runs via devops/compose.yaml and the 4 microservices run in kind
 # attached to the Docker Compose network (typically `devops_default`).
+global:
+  serviceType: NodePort
+
 dependencies:
   # Use the INTERNAL Kafka listener advertised as kafka:29092 in devops/compose.yaml.
   kafkaBootstrapServers: kafka:29092
@@ -16,3 +19,13 @@ secrets:
   orderDbPassword: nexus_order_local_only
   paymentDbPassword: nexus_payment_local_only
   orderOidcClientSecret: nexus_order_service_local_only
+
+services:
+  catalog:
+    nodePort: 30080
+  inventory:
+    nodePort: 30081
+  order:
+    nodePort: 30082
+  payment:
+    nodePort: 30083
