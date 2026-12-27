@@ -1,21 +1,56 @@
-"""Run against a local inventory API using python3 test_inventory.py."""
+"""Run against a local inventory API and Keycloak using python3 test_inventory.py."""
 
 import json
 import os
 import unittest
 from urllib.error import HTTPError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
 
 BASE_URL = os.environ.get("INVENTORY_BASE_URL", "http://localhost:8081/api/v1")
+KEYCLOAK_TOKEN_URL = os.environ.get(
+    "KEYCLOAK_TOKEN_URL",
+    "http://localhost:8180/realms/nexus/protocol/openid-connect/token",
+)
+KEYCLOAK_CLIENT_ID = os.environ.get("KEYCLOAK_CLIENT_ID", "nexus-api")
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+CUSTOMER_USERNAME = os.environ.get("CUSTOMER_USERNAME", "customer1")
+CUSTOMER_PASSWORD = os.environ.get("CUSTOMER_PASSWORD", "customer123")
+
+
+def fetch_token(username, password):
+    payload = urlencode({
+        "grant_type": "password",
+        "client_id": KEYCLOAK_CLIENT_ID,
+        "username": username,
+        "password": password,
+    }).encode()
+    request = Request(
+        KEYCLOAK_TOKEN_URL,
+        payload,
+        {"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urlopen(request, timeout=10) as response:
+        return json.loads(response.read().decode())["access_token"]
 
 
 class InventoryIntegrationTest(unittest.TestCase):
-    def call(self, method, path, status=200, body=None):
+    @classmethod
+    def setUpClass(cls):
+        cls.admin_token = fetch_token(ADMIN_USERNAME, ADMIN_PASSWORD)
+        cls.customer_token = fetch_token(CUSTOMER_USERNAME, CUSTOMER_PASSWORD)
+
+    def call(self, method, path, status=200, body=None, token="ADMIN"):
         payload = None if body is None else json.dumps(body).encode()
-        request = Request(BASE_URL + path, payload, {"Content-Type": "application/json"},
-                          method=method)
+        headers = {"Content-Type": "application/json"}
+        resolved_token = self.admin_token if token == "ADMIN" else token
+        if resolved_token is not None:
+            headers["Authorization"] = f"Bearer {resolved_token}"
+        request = Request(BASE_URL + path, payload, headers, method=method)
         try:
             response = urlopen(request, timeout=10)
         except HTTPError as error:
@@ -23,7 +58,7 @@ class InventoryIntegrationTest(unittest.TestCase):
         with response:
             content = response.read().decode()
             self.assertEqual(response.status, status, f"{method} {path}: {content}")
-            return json.loads(content)
+            return json.loads(content) if content else None
 
     def stock(self, quantity):
         product = str(uuid4())
@@ -81,6 +116,22 @@ class InventoryIntegrationTest(unittest.TestCase):
             self.assertEqual(self.call("PUT", order + "/confirm")["status"], "CONFIRMED")
         self.call("PUT", order + "/release", 409)
         self.assert_stock(product, 6, 0)
+
+    def test_authorization_rejects_unauthenticated_and_customer_calls(self):
+        product = self.stock(5)
+        order = self.order()
+        payload = self.lines((product, 1))
+
+        self.call("POST", "/stocks", 401, {"productId": str(uuid4()), "quantity": 1}, token=None)
+        self.call("GET", f"/stocks/{product}", 401, token=None)
+        self.call("PUT", order, 401, payload, token=None)
+
+        self.call(
+            "POST", "/stocks", 403, {"productId": str(uuid4()), "quantity": 1},
+            token=self.customer_token,
+        )
+        self.call("GET", f"/stocks/{product}", 403, token=self.customer_token)
+        self.call("PUT", order, 403, payload, token=self.customer_token)
 
 
 if __name__ == "__main__":
