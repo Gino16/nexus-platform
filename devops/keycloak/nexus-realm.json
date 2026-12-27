@@ -1,0 +1,122 @@
+{
+  "realm": "nexus",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER",
+        "description": "Authenticated shopper who can browse products, submit orders, and view their own orders."
+      },
+      {
+        "name": "ADMIN",
+        "description": "Platform administrator who can manage catalog products, inventory stock, and inspect all orders."
+      },
+      {
+        "name": "ORDER_SERVICE",
+        "description": "Internal machine-to-machine role used by order-service to manage inventory reservations."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "nexus-api",
+      "name": "NEXUS API Client (Users / CLI / Postman)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:*"
+      ],
+      "webOrigins": [
+        "+"
+      ]
+    },
+    {
+      "clientId": "nexus-order-service",
+      "name": "NEXUS Order Service (M2M Client Credentials)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "nexus_order_service_local_only",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "id": "11111111-1111-1111-1111-111111111111",
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Nexus",
+      "lastName": "Admin",
+      "email": "admin@nexus.local",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ]
+    },
+    {
+      "id": "22222222-2222-2222-2222-222222222222",
+      "username": "customer1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Customer",
+      "email": "customer1@nexus.local",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "customer123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER"
+      ]
+    },
+    {
+      "id": "33333333-3333-3333-3333-333333333333",
+      "username": "customer2",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Customer",
+      "email": "customer2@nexus.local",
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "customer123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "CUSTOMER"
+      ]
+    },
+    {
+      "username": "service-account-nexus-order-service",
+      "enabled": true,
+      "serviceAccountClientId": "nexus-order-service",
+      "realmRoles": [
+        "ORDER_SERVICE"
+      ]
+    }
+  ]
+}
