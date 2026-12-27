@@ -15,6 +15,7 @@ data:
   REDIS_HOSTS: {{ .Values.dependencies.redisHosts | quote }}
   OTEL_ENABLED: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.dependencies.otelExporterOtlpEndpoint | quote }}
+  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: {{ .Values.dependencies.otelExporterOtlpLogsEndpoint | quote }}
   LOG_JSON: {{ .Values.dependencies.logJson | quote }}
   CATALOG_CACHE_ENABLED: {{ .Values.dependencies.catalogCacheEnabled | quote }}
   CATALOG_CACHE_TTL: {{ .Values.dependencies.catalogCacheTtl | quote }}

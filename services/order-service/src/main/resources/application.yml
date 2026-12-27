@@ -3,9 +3,14 @@ quarkus:
     name: order-service
   otel:
     enabled: ${OTEL_ENABLED:true}
+    logs:
+      enabled: true
     exporter:
       otlp:
         endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4317}
+        logs:
+          protocol: http/protobuf
+          endpoint: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:http://localhost:3100/otlp}
     traces:
       sampler: parentbased_always_on
   log:

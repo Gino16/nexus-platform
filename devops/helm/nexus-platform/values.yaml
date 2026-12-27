@@ -21,6 +21,7 @@ dependencies:
   oidcTokenIssuer: ""
   redisHosts: redis://redis:6379
   otelExporterOtlpEndpoint: http://tempo:4317
+  otelExporterOtlpLogsEndpoint: http://loki:3100/otlp
   logJson: "true"
   catalogCacheEnabled: "true"
   catalogCacheTtl: 60s

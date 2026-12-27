@@ -146,6 +146,15 @@ services:
       - ./observability/tempo.yaml:/etc/tempo.yaml:ro
       - tempo-data:/var/tempo
 
+  loki:
+    image: grafana/loki:3.4.2
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+
   prometheus:
     image: prom/prometheus:v3.2.1
     ports:
@@ -172,6 +181,7 @@ services:
     depends_on:
       - prometheus
       - tempo
+      - loki
 
 volumes:
   catalog-postgres-data:
@@ -181,5 +191,6 @@ volumes:
   payment-postgres-data:
   redis-data:
   tempo-data:
+  loki-data:
   prometheus-data:
   grafana-data:
