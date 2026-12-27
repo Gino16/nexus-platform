@@ -1,7 +1,9 @@
 quarkus:
   log:
     console:
-      format: "%d{HH:mm:ss.SSS} %-5p [orderId=%X{orderId}] [%c{2.}] (%t) %s%e%n"
+      format: "%d{HH:mm:ss.SSS} %-5p [correlationId=%X{correlationId}] [orderId=%X{orderId}] [%c{2.}] (%t) %s%e%n"
+      json:
+        enabled: ${LOG_JSON:true}
   http:
     host: ${ORDER_HTTP_HOST:127.0.0.1}
     port: ${ORDER_HTTP_PORT:8082}

@@ -1,7 +1,9 @@
 quarkus:
   log:
     console:
-      format: "%d{HH:mm:ss.SSS} %-5p [orderId=%X{orderId}] [%c{2.}] (%t) %s%e%n"
+      format: "%d{HH:mm:ss.SSS} %-5p [correlationId=%X{correlationId}] [orderId=%X{orderId}] [%c{2.}] (%t) %s%e%n"
+      json:
+        enabled: ${LOG_JSON:true}
   datasource:
     db-kind: postgresql
     username: ${PAYMENT_DB_USERNAME:nexus}

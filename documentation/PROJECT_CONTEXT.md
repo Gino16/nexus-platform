@@ -68,6 +68,12 @@ Keycloak OAuth2/OIDC authentication and role-based authorization are implemented
 - `PUT /api/v1/orders/{orderId}` keeps `customerId` in the request body for traceability and enforces that it matches the JWT `sub` claim.
 - `GET /api/v1/orders/{orderId}` and `GET /api/v1/orders` enforce customer ownership (customers can only access their own orders; `ADMIN` can inspect any order).
 
+### CI and observability base
+
+- `.github/workflows/ci.yml` builds the monorepo, runs `sh ./mvnw test`, and validates the Python integration scripts and JSON assets (`devops/keycloak/nexus-realm.json` and `postman.json`) on push and pull requests.
+- All four services include `quarkus-logging-json` (`LOG_JSON`, default `true`) and emit `correlationId` and `orderId` MDC fields.
+- `X-Correlation-Id` propagates end to end via JAX-RS `CorrelationIdFilter` (catalog, inventory, order), `CorrelationIdClientFilter` on `CatalogRestClient` / `InventoryRestClient`, `OrderProcessingScheduler` MDC binding, and Kafka headers in `order-service` and `payment-service`.
+
 ## Useful commands
 
 From the repository root on Linux:

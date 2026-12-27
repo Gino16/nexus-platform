@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 @ApplicationScoped
 public class KafkaOrderEventPublisher implements OrderEventPublisher {
@@ -54,8 +55,13 @@ public class KafkaOrderEventPublisher implements OrderEventPublisher {
   private void publish(MutinyEmitter<String> channel, String channelName, UUID orderId, Object event) {
     try {
       String payload = json.writeValueAsString(event);
+      String correlationId = MDC.get("correlationId");
+      if (correlationId == null || correlationId.isBlank()) {
+        correlationId = orderId.toString();
+      }
       LOG.debug("Sending Kafka record to channel={}, key={}", channelName, orderId);
-      channel.sendMessage(KafkaRecord.of(orderId.toString(), payload))
+      channel.sendMessage(KafkaRecord.of(orderId.toString(), payload)
+              .withHeader("X-Correlation-Id", correlationId))
           .await().atMost(Duration.ofSeconds(8));
     } catch (JsonProcessingException exception) {
       throw new IllegalStateException("Could not serialize order event", exception);

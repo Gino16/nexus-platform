@@ -38,7 +38,12 @@ public class KafkaPaymentResultPublisher implements PaymentResultPublisher {
         authorization.currency(), authorization.outcome(), 1);
     try (var ignored = MDC.putCloseable("orderId", result.orderId().toString())) {
       String payload = json.writeValueAsString(result);
-      results.sendMessage(KafkaRecord.of(result.orderId().toString(), payload))
+      String correlationId = MDC.get("correlationId");
+      if (correlationId == null || correlationId.isBlank()) {
+        correlationId = result.orderId().toString();
+      }
+      results.sendMessage(KafkaRecord.of(result.orderId().toString(), payload)
+              .withHeader("X-Correlation-Id", correlationId))
           .await().atMost(Duration.ofSeconds(8));
       LOG.info("Published Kafka payment result to channel=payment-results-out: outcome={}, amount={} {}",
           result.outcome(), result.amount(), result.currency());

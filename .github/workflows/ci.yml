@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Unit Tests (Java 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Build all services and run unit tests
+        run: sh ./mvnw test
+
+      - name: Validate Python integration scripts and JSON contracts
+        run: |
+          python3 -m py_compile \
+            services/inventory-service/src/test/integration/test_inventory.py \
+            services/order-service/src/test/integration/test_checkout.py
+          python3 -m json.tool devops/keycloak/nexus-realm.json > /dev/null
+          python3 -m json.tool postman.json > /dev/null

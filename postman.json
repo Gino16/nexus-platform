@@ -104,6 +104,11 @@
       "key": "customer2Token",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "customerRefreshToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -192,6 +197,7 @@
                   "    pm.expect(body.access_token).to.be.a(\"string\").and.not.be.empty;",
                   "});",
                   "pm.collectionVariables.set(\"customerToken\", body.access_token);",
+                  "pm.collectionVariables.set(\"customerRefreshToken\", body.refresh_token);",
                   "const seg = body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
                   "const padded = seg + '='.repeat((4 - seg.length % 4) % 4);",
                   "const claims = JSON.parse(atob(padded));",
@@ -316,6 +322,75 @@
                 "token"
               ]
             }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Refrescar token CUSTOMER 1 (refresh_token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Devuelve nuevos access_token y refresh_token\", function () {",
+                  "    pm.expect(body.access_token).to.be.a(\"string\").and.not.be.empty;",
+                  "    pm.expect(body.refresh_token).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"customerToken\", body.access_token);",
+                  "pm.collectionVariables.set(\"customerRefreshToken\", body.refresh_token);",
+                  "const seg = body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "const padded = seg + '='.repeat((4 - seg.length % 4) % 4);",
+                  "const claims = JSON.parse(atob(padded));",
+                  "pm.collectionVariables.set(\"customerId\", claims.sub);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{keycloakClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "refresh_token",
+                  "value": "{{customerRefreshToken}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{keycloakRealm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Renueva customerToken usando grant_type=refresh_token sin volver a enviar contraseña, actualizando customerToken, customerRefreshToken y customerId."
           },
           "response": []
         }

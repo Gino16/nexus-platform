@@ -10,9 +10,11 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 import java.util.UUID;
+import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 @RegisterRestClient(configKey = "inventory-api")
+@RegisterProvider(CorrelationIdClientFilter.class)
 @OidcClientFilter
 @Path("/reservations")
 @Produces(MediaType.APPLICATION_JSON)

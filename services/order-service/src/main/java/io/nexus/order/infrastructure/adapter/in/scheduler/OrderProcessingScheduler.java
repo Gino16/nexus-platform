@@ -42,7 +42,8 @@ public class OrderProcessingScheduler {
   private void processPendingOrders() {
     try {
       for (var id : processOrder.findPendingOrders()) {
-        try (var ignored = MDC.putCloseable("orderId", id.toString())) {
+        try (var ignoredOrder = MDC.putCloseable("orderId", id.toString());
+             var ignoredCorrelation = MDC.putCloseable("correlationId", id.toString())) {
           processOrder.process(id);
         } catch (RuntimeException exception) {
           LOG.warn("Order {} will be retried", id, exception);
