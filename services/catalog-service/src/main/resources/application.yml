@@ -24,6 +24,8 @@ quarkus:
         enabled: ${LOG_JSON:true}
   datasource:
     db-kind: postgresql
+    metrics:
+      enabled: true
   hibernate-orm:
     schema-management:
       strategy: validate

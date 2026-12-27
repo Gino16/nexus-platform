@@ -37,6 +37,14 @@ spec:
             - configMapRef:
                 name: {{ include "nexus.fullname" $ }}-config
           env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
             - name: {{ $svc.dbUrlEnv }}
               value: {{ $svc.dbUrl | quote }}
             - name: {{ $svc.dbUserEnv }}

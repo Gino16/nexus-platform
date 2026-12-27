@@ -22,6 +22,8 @@ quarkus:
         enabled: ${LOG_JSON:true}
   datasource:
     db-kind: postgresql
+    metrics:
+      enabled: true
     username: ${PAYMENT_DB_USERNAME:nexus}
     password: ${PAYMENT_DB_PASSWORD:nexus_payment_local_only}
     jdbc:

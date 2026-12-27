@@ -4,7 +4,7 @@
   "tags": ["nexus", "quarkus", "opentelemetry", "prometheus"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 3,
   "refresh": "10s",
   "time": {
     "from": "now-30m",
@@ -12,10 +12,83 @@
   },
   "panels": [
     {
+      "id": 8,
+      "type": "stat",
+      "title": "Running Pods Count",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(process_uptime_seconds)",
+          "legendFormat": "pods"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 1 },
+              { "color": "green", "value": 4 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Active Pods (Service · Pod Name · Uptime)",
+      "gridPos": { "h": 6, "w": 18, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (service, pod, instance) (process_uptime_seconds)",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true },
+            "indexByName": { "service": 0, "pod": 1, "instance": 2, "Value": 3 },
+            "renameByName": {
+              "service": "Service",
+              "pod": "Pod",
+              "instance": "Endpoint",
+              "Value": "Uptime"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Uptime" },
+            "properties": [{ "id": "unit", "value": "s" }]
+          }
+        ]
+      }
+    },
+    {
       "id": 1,
       "type": "timeseries",
       "title": "HTTP Request Rate by Service",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -29,14 +102,19 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "HTTP p95 Latency",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "title": "HTTP Response Time (p50 Median & p95)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
+          "expr": "histogram_quantile(0.50, sum by (service, le) (rate(http_server_requests_seconds_bucket[5m])))",
+          "legendFormat": "{{service}} (p50)"
+        },
+        {
+          "refId": "B",
           "expr": "histogram_quantile(0.95, sum by (service, le) (rate(http_server_requests_seconds_bucket[5m])))",
-          "legendFormat": "{{service}}"
+          "legendFormat": "{{service}} (p95)"
         }
       ],
       "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
@@ -44,8 +122,84 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "HTTP 4xx / 5xx Error Rate",
-      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "title": "HTTP Failure Ratio (4xx / 5xx %)",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (service) (rate(http_server_requests_seconds_count{status=~\"4..|5..\"}[5m])) or 0 * sum by (service) (rate(http_server_requests_seconds_count[5m]))) / clamp_min(sum by (service) (rate(http_server_requests_seconds_count[5m])), 1e-9)",
+          "legendFormat": "{{service}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Pod CPU Usage (%)",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "process_cpu_usage",
+          "legendFormat": "{{service}} ({{pod}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit", "min": 0, "max": 1 },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Pod JVM Heap Memory",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (service, pod) (jvm_memory_used_bytes{area=\"heap\"})",
+          "legendFormat": "{{service}} ({{pod}}) used"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (service, pod) (jvm_memory_max_bytes{area=\"heap\"})",
+          "legendFormat": "{{service}} ({{pod}}) max"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "DB Connection Pool (Active & Available)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 22 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "agroal_active_count",
+          "legendFormat": "{{service}} ({{pod}}) active"
+        },
+        {
+          "refId": "B",
+          "expr": "agroal_available_count",
+          "legendFormat": "{{service}} ({{pod}}) available"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "HTTP 4xx / 5xx Error Rate (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 22 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -55,36 +209,6 @@
         }
       ],
       "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] }
-    },
-    {
-      "id": 4,
-      "type": "timeseries",
-      "title": "JVM Heap Memory Used",
-      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (service) (jvm_memory_used_bytes{area=\"heap\"})",
-          "legendFormat": "{{service}}"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] }
-    },
-    {
-      "id": 5,
-      "type": "timeseries",
-      "title": "Active DB Connections",
-      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "agroal_active_count",
-          "legendFormat": "{{service}}"
-        }
-      ],
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] }
     }
   ]
 }
