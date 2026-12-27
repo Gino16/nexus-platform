@@ -1,6 +1,6 @@
 # C4 Level 2 — Local containers
 
-The diagram shows the implemented local checkout flow. Docker Compose runs PostgreSQL, Kafka, and Keycloak. The four Quarkus services run separately through the Maven Wrapper. [Local setup](../../../devops/README.md)
+The diagram shows the implemented platform architecture. Docker Compose runs PostgreSQL, Kafka, Keycloak, Redis, and the observability stack (Tempo, Loki, Prometheus, and Grafana). The four Quarkus services run via the Maven Wrapper or in local Kubernetes (`kind` + Helm pulling from GHCR). [Local setup](../../../devops/README.md)
 
 ```mermaid
 flowchart TB
@@ -8,14 +8,18 @@ flowchart TB
     admin["Administrator"]
 
     subgraph services["NEXUS services"]
-        catalog["Catalog Service<br/>Quarkus"]
-        order["Order Service<br/>Quarkus<br/>Checkout and notification consumer"]
-        inventory["Inventory Service<br/>Quarkus"]
-        payment["Payment Service<br/>Quarkus<br/>Simulated authorizations"]
+        catalog["Catalog Service<br/>Quarkus (:8080)"]
+        order["Order Service<br/>Quarkus (:8082)<br/>Checkout and notification consumer"]
+        inventory["Inventory Service<br/>Quarkus (:8081)"]
+        payment["Payment Service<br/>Quarkus (:8083)<br/>Simulated authorizations"]
     end
 
     subgraph identity["Identity"]
         keycloak["Keycloak<br/>OAuth2 / OIDC (nexus realm)"]
+    end
+
+    subgraph cache["Cache"]
+        redis[("Redis Cache")]
     end
 
     subgraph messaging["Messaging"]
@@ -27,6 +31,13 @@ flowchart TB
         dborder[("Orders and outbox")]
         dbinventory[("Inventory DB")]
         dbpayment[("Payment authorizations")]
+    end
+
+    subgraph observability["Observability"]
+        tempo["Grafana Tempo<br/>OTLP Traces (:4317)"]
+        loki["Grafana Loki<br/>OTLP Logs (:3100/otlp)"]
+        prometheus["Prometheus<br/>Metrics (/q/metrics)"]
+        grafana["Grafana (:3000)<br/>Dashboards and Explore"]
     end
 
     customer -->|"Authenticate (JWT)"| keycloak
@@ -45,11 +56,18 @@ flowchart TB
     kafka -->|"Deliver payment requests"| payment
     payment -->|"Publish simulated results"| kafka
 
+    catalog --> redis
     catalog --> dbcatalog
     order --> dborder
     inventory --> dbinventory
     payment --> dbpayment
 
+    services -->|"OTLP gRPC traces"| tempo
+    services -->|"OTLP HTTP logs"| loki
+    prometheus -->|"Scrape /q/metrics"| services
+    grafana --> tempo
+    grafana --> loki
+    grafana --> prometheus
 ```
 
 The order service logs terminal events through its notification consumer. Keycloak OIDC authentication, role enforcement (`CUSTOMER`, `ADMIN`, `ORDER_SERVICE`), and order ownership checks are implemented across catalog, inventory, and order services. [Order flow](../integrations/order-flow.md) · [ADR 005](../adr/ADR-005-Identity-Access-Management.md)

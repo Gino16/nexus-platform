@@ -70,15 +70,18 @@ Keycloak OAuth2/OIDC authentication and role-based authorization are implemented
 
 ### CI and observability base
 
-- `.github/workflows/ci.yml` builds the monorepo, runs `sh ./mvnw test`, and validates the Python integration scripts and JSON assets (`devops/keycloak/nexus-realm.json` and `postman.json`) on push and pull requests.
+- `.github/workflows/ci.yml` defines a 3-job CI/CD pipeline:
+  - `build-and-test`: compiles all services, runs `sh ./mvnw test`, and validates Python integration scripts and JSON assets (`devops/keycloak/nexus-realm.json`, `devops/observability/grafana/dashboards/nexus-overview.json`, and `postman.json`).
+  - `helm-lint`: runs `helm lint --strict` (default, `values-local.yaml`, and Ingress/HPA enabled) and `helm template`.
+  - `docker-images`: parallel matrix across the four services packaging `Dockerfile.jvm` with Docker Buildx layer caching and publishing `ghcr.io/gino16/nexus-*` (`sha-<commit>` and `latest`) to GHCR on pushes to `main`/`master`.
 - All four services include `quarkus-logging-json` (`LOG_JSON`, default `true`) and emit `correlationId` and `orderId` MDC fields.
 - `X-Correlation-Id` propagates end to end via JAX-RS `CorrelationIdFilter` (catalog, inventory, order), `CorrelationIdClientFilter` on `CatalogRestClient` / `InventoryRestClient`, `OrderProcessingScheduler` MDC binding, and Kafka headers in `order-service` and `payment-service`.
 
 ### Post-MVP cloud-native additions
 
-- **OpenTelemetry, Prometheus, Health & Grafana**: all four services include `quarkus-opentelemetry` (OTLP gRPC to Tempo `4317`), `quarkus-micrometer-registry-prometheus` (`/q/metrics`), and `quarkus-smallrye-health` (`/q/health/live`, `/q/health/ready`). `payment-service` exposes HTTP on `PAYMENT_HTTP_PORT` (default `8083`) for metrics and health probes. `devops/compose.yaml` provisions Tempo, Prometheus, and Grafana with a pre-built dashboard (`devops/observability/grafana/dashboards/nexus-overview.json`).
+- **OpenTelemetry, Loki, Tempo, Prometheus, Health & Grafana**: all four services include `quarkus-opentelemetry` (OTLP gRPC traces to Tempo `4317` and OTLP HTTP `http/protobuf` logs via `quarkus.otel.logs.enabled: true` to Loki `3100/otlp`), `quarkus-micrometer-registry-prometheus` (`/q/metrics`), and `quarkus-smallrye-health` (`/q/health/live`, `/q/health/ready`). `payment-service` exposes HTTP on `PAYMENT_HTTP_PORT` (default `8083`) for metrics and health probes. `devops/compose.yaml` provisions Tempo, Loki (`grafana/loki:3.4.2`, `devops/observability/loki.yaml`), Prometheus (scraping both `host.docker.internal:8080..8083` and `nexus-control-plane:30080..30083`), and Grafana with bidirectional Loki ↔ Tempo linking and the `NEXUS Platform Overview` dashboard (`devops/observability/grafana/dashboards/nexus-overview.json`).
 - **Redis cache (`catalog-service`)**: `CachedProductRepository` implements `ProductRepository` as a fail-safe cache-aside decorator over `PostgresProductRepository` (`@Typed(PostgresProductRepository.class)`), caching by product ID with configurable TTL (`CATALOG_CACHE_TTL`), evicting on updates, and falling back to PostgreSQL if Redis fails.
-- **Kubernetes + Helm**: `devops/helm/nexus-platform` provides Deployments (non-root, health probes, Prometheus annotations), ClusterIP Services, ConfigMap, Secret, and optional Ingress and HPA.
+- **Kubernetes + Helm**: `devops/helm/nexus-platform` provides Deployments (non-root, health probes, Prometheus annotations, defaulting to `ghcr.io/gino16/nexus-*`), Services (`ClusterIP` by default, `NodePort` in `values-local.yaml`), ConfigMap (including `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` and optional `QUARKUS_OIDC_TOKEN_ISSUER`), Secret, and optional Ingress and HPA. `devops/helm/values-local.yaml` (`imagePullPolicy: Always`, `NodePort` `30080..30083`, `kafka:29092`, `oidcTokenIssuer: "any"`) and `devops/helm/kind-config.yaml` support hybrid local `kind` deployments.
 
 ## Useful commands
 
@@ -95,4 +98,4 @@ The first command generates the OpenAPI Java sources and compiles them. Do not c
 
 ## Resume prompt
 
-Open this repository in Codex and ask it to read `AGENTS.md`, `documentation/PROJECT_CONTEXT.md`, and the relevant ADRs. The generated catalog contract is already wired to the existing use cases through `ProductsResource`. Preserve the existing application and persistence boundaries when extending the catalog.
+The MVP and core cloud-native portfolio milestones (security, Redis cache-aside, full Grafana/Tempo/Loki/Prometheus observability, GHCR CI/CD, and local `kind` + Helm deployment) are complete. Open this repository and ask the agent to read `AGENTS.md`, `documentation/PROJECT_CONTEXT.md`, and the relevant ADRs before extending the platform. Preserve the existing hexagonal boundaries and contract-first OpenAPI workflow.

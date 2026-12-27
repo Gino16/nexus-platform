@@ -1,7 +1,8 @@
 # Local development infrastructure
 
-Docker Compose starts Kafka, Keycloak, and one PostgreSQL instance for each service. Start the
-Quarkus services separately with the Maven Wrapper.
+Docker Compose starts Kafka, Keycloak, Redis, the observability stack (Tempo, Loki, Prometheus, and Grafana),
+and one PostgreSQL instance for each service. Start the Quarkus services separately with the Maven Wrapper
+or deploy them into a local `kind` cluster via Helm.
 
 ## Start local infrastructure
 
@@ -74,21 +75,74 @@ curl -s -X POST http://localhost:8180/realms/nexus/protocol/openid-connect/token
   -d "grant_type=password&client_id=nexus-api&username=admin&password=admin123"
 ```
 
-## Redis & Observability (Tempo, Prometheus, Grafana)
+## Redis & Observability (Tempo, Loki, Prometheus, Grafana)
 
 - **Redis** listens on `localhost:6379` for `catalog-service` cache-aside reads (`CATALOG_CACHE_ENABLED`, `CATALOG_CACHE_TTL`).
 - **Grafana Tempo** receives OpenTelemetry OTLP traces on `localhost:4317` (gRPC) and `localhost:4318` (HTTP), query API on `localhost:3200`.
-- **Prometheus** listens on `http://localhost:9090` and scrapes `/q/metrics` from ports `8080`, `8081`, `8082`, and `8083` (`payment-service`).
-- **Grafana** listens on `http://localhost:3000` with anonymous local admin access and pre-provisioned `Prometheus`, `Tempo`, and the `NEXUS Platform Overview` dashboard.
+- **Grafana Loki** receives OpenTelemetry OTLP HTTP logs on `localhost:3100/otlp` (configured in `devops/observability/loki.yaml` with TSDB `v13` and structured metadata enabled) and is linked bidirectionally with Tempo in Grafana.
+- **Prometheus** listens on `http://localhost:9090` and scrapes `/q/metrics` from both `host.docker.internal:8080..8083` (local `quarkus:dev`) and `nexus-control-plane:30080..30083` (`kind` `NodePort` services).
+- **Grafana** listens on `http://localhost:3000` with anonymous local admin access and pre-provisioned `Prometheus`, `Tempo`, `Loki`, and the `NEXUS Platform Overview` dashboard.
+
+## Installing local Kubernetes tools
+
+To run the four services in a local `kind` cluster instead of `quarkus:dev`, install `kubectl`, `kind`, and `helm`:
+
+### Linux (`x86_64`)
+
+```bash
+# kubectl
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+rm kubectl
+
+# kind
+curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+sudo install -o root -g root -m 0755 kind /usr/local/bin/kind
+rm kind
+
+# helm
+curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# Verify installations
+kubectl version --client && kind version && helm version
+```
+
+### macOS (Homebrew)
+
+```bash
+brew install kubectl kind helm
+```
+
+### Windows (Winget)
+
+```powershell
+winget install Kubernetes.kubectl Kubernetes.kind Helm.Helm
+```
 
 ## Kubernetes & Helm
 
-The Helm chart lives under `devops/helm/nexus-platform`:
+The Helm chart lives under `devops/helm/nexus-platform` and defaults to the public GHCR images (`ghcr.io/gino16/nexus-*`):
 
 ```bash
-helm lint devops/helm/nexus-platform
+helm lint --strict devops/helm/nexus-platform
 helm template nexus devops/helm/nexus-platform
-helm upgrade --install nexus devops/helm/nexus-platform -n nexus --create-namespace
 ```
 
-Override placeholder passwords and `ORDER_OIDC_CLIENT_SECRET` before deploying to a shared cluster.
+For a hybrid local `kind` deployment connected to the Docker Compose network (`devops_default`):
+
+```bash
+kind create cluster --name nexus --config ./devops/helm/kind-config.yaml
+docker network connect devops_default nexus-control-plane
+helm upgrade --install nexus ./devops/helm/nexus-platform \
+  -f ./devops/helm/nexus-platform/values-local.yaml \
+  -n nexus --create-namespace
+```
+
+`values-local.yaml` configures `imagePullPolicy: Always`, `NodePort` (`30080..30083`), Kafka's internal listener (`kafka:29092`), and `QUARKUS_OIDC_TOKEN_ISSUER: "any"` so both Postman (`localhost:8180`) and M2M (`keycloak:8080`) JWTs are accepted while keeping RS256 signature verification active. Override placeholder passwords and `ORDER_OIDC_CLIENT_SECRET` before deploying to a shared cluster.
+
+To tear down the local cluster:
+
+```bash
+helm uninstall nexus -n nexus
+kind delete cluster --name nexus
+```
