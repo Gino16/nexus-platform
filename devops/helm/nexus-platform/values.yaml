@@ -18,6 +18,7 @@ dependencies:
   inventoryUrl: http://inventory-service:8081/api/v1
   kafkaBootstrapServers: kafka:9092
   oidcAuthServerUrl: http://keycloak:8080/realms/nexus
+  oidcTokenIssuer: ""
   redisHosts: redis://redis:6379
   otelExporterOtlpEndpoint: http://tempo:4317
   logJson: "true"

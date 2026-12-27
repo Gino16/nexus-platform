@@ -9,6 +9,9 @@ data:
   INVENTORY_URL: {{ .Values.dependencies.inventoryUrl | quote }}
   KAFKA_BOOTSTRAP_SERVERS: {{ .Values.dependencies.kafkaBootstrapServers | quote }}
   OIDC_AUTH_SERVER_URL: {{ .Values.dependencies.oidcAuthServerUrl | quote }}
+  {{- if .Values.dependencies.oidcTokenIssuer }}
+  QUARKUS_OIDC_TOKEN_ISSUER: {{ .Values.dependencies.oidcTokenIssuer | quote }}
+  {{- end }}
   REDIS_HOSTS: {{ .Values.dependencies.redisHosts | quote }}
   OTEL_ENABLED: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.dependencies.otelExporterOtlpEndpoint | quote }}

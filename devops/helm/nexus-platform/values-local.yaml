@@ -1,0 +1,18 @@
+# Overrides for local hybrid deployment:
+# infrastructure runs via devops/compose.yaml and the 4 microservices run in kind
+# attached to the Docker Compose network (typically `devops_default`).
+dependencies:
+  # Use the INTERNAL Kafka listener advertised as kafka:29092 in devops/compose.yaml.
+  kafkaBootstrapServers: kafka:29092
+  oidcAuthServerUrl: http://keycloak:8080/realms/nexus
+  # Postman tokens carry iss=http://localhost:8180/realms/nexus while M2M tokens from
+  # order-service carry iss=http://keycloak:8080/realms/nexus; RS256 JWKS signature
+  # verification remains active. Leave empty in production/default values.
+  oidcTokenIssuer: "any"
+
+secrets:
+  catalogDbPassword: nexus_local_only
+  inventoryDbPassword: nexus_inventory_local_only
+  orderDbPassword: nexus_order_local_only
+  paymentDbPassword: nexus_payment_local_only
+  orderOidcClientSecret: nexus_order_service_local_only
