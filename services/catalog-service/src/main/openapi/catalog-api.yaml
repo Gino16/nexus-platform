@@ -22,7 +22,10 @@ paths:
       summary: Create a product
       description: >-
         Creates a new catalog product in active status with a server-generated
-        UUID and returns its canonical URL in the Location header.
+        UUID and returns its canonical URL in the Location header. Requires the
+        ADMIN role.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         description: Product attributes required to register a new catalog item.
@@ -49,6 +52,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated user does not have the ADMIN role.
     get:
       tags:
         - Products
@@ -149,7 +156,9 @@ paths:
       description: >-
         Replaces the name, description, price, and active status of an existing
         product. Price changes apply only to future orders and do not modify
-        existing order snapshots.
+        existing order snapshots. Requires the ADMIN role.
+      security:
+        - bearerAuth: []
       parameters:
         - name: productId
           in: path
@@ -178,6 +187,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated user does not have the ADMIN role.
         '404':
           description: No product was found for the given ID.
           content:
@@ -185,6 +198,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak OAuth2/OIDC JWT access token issued by the NEXUS realm.
   schemas:
     CreateProductRequest:
       type: object

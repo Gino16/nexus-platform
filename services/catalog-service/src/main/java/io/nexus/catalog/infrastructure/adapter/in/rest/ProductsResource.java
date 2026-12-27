@@ -13,6 +13,8 @@ import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.PageData;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.ProductListResponse;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.ProductResponse;
 import io.nexus.catalog.infrastructure.adapter.in.rest.generated.model.UpdateProductRequest;
+import jakarta.annotation.security.PermitAll;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Context;
@@ -51,6 +53,7 @@ public class ProductsResource implements ProductsApi {
   }
 
   @Override
+  @RolesAllowed("ADMIN")
   public RestResponse<ProductResponse> createProduct(CreateProductRequest request) {
     validatePriceLimit(request.getPrice());
 
@@ -72,6 +75,7 @@ public class ProductsResource implements ProductsApi {
   }
 
   @Override
+  @PermitAll
   public RestResponse<ProductResponse> getProductById(UUID productId) {
     Product product = getProductById.getProductById(productId)
         .filter(Product::active)
@@ -85,6 +89,7 @@ public class ProductsResource implements ProductsApi {
   }
 
   @Override
+  @PermitAll
   public RestResponse<ProductListResponse> listActiveProducts(Integer page, Integer size,
       String name, BigDecimal minPrice, BigDecimal maxPrice) {
     ProductSearch search;
@@ -106,6 +111,7 @@ public class ProductsResource implements ProductsApi {
   }
 
   @Override
+  @RolesAllowed("ADMIN")
   public RestResponse<ProductResponse> updateProduct(UUID productId, UpdateProductRequest request) {
     validatePriceLimit(request.getPrice());
 
