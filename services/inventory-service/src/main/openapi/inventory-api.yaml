@@ -7,10 +7,12 @@ info:
     reservations. Tracks available and reserved quantities per product,
     enforces all-or-nothing atomic reservations keyed by order ID for safe
     retries, and supports confirming or releasing reservations based on payment
-    outcomes.
+    outcomes. All operations require a Keycloak OAuth2/OIDC Bearer token.
 servers:
   - url: /api/v1
     description: NEXUS Inventory API v1 base path
+security:
+  - bearerAuth: []
 tags:
   - name: Inventory
     description: Operations for registering and adjusting product stock and managing order reservations.
@@ -23,7 +25,7 @@ paths:
       description: >-
         Registers a new stock record for a product with the specified initial
         available quantity and zero reserved units. Returns 409 if stock is
-        already registered for the product.
+        already registered for the product. Requires the ADMIN role.
       requestBody:
         required: true
         description: Product identifier and initial available quantity to register.
@@ -41,6 +43,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN role.
         '409':
           description: Stock is already registered for the given product ID.
           content:
@@ -53,7 +59,7 @@ paths:
       summary: Retrieve stock for a product
       description: >-
         Returns the current available and reserved stock quantities for a
-        registered product.
+        registered product. Requires the ADMIN role.
       parameters:
         - name: productId
           in: path
@@ -71,6 +77,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN role.
         '404':
           description: No stock record is registered for the given product ID.
           content:
@@ -85,6 +95,7 @@ paths:
         Applies a nonzero positive or negative delta to a product's available
         stock without altering reserved units. Rejects adjustments that would
         make available stock negative or exceed the integer stock limit.
+        Requires the ADMIN role.
       parameters:
         - name: productId
           in: path
@@ -108,6 +119,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN role.
         '404':
           description: No stock record is registered for the given product ID.
           content:
@@ -128,7 +143,8 @@ paths:
         (all-or-nothing), moving quantities from available to reserved stock.
         Idempotent when retried with the same order ID and identical lines;
         fails with 409 if the order ID already has different lines or if any
-        product lacks sufficient available stock.
+        product lacks sufficient available stock. Requires ADMIN or
+        ORDER_SERVICE role.
       parameters:
         - name: orderId
           in: path
@@ -152,6 +168,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN or ORDER_SERVICE role.
         '404':
           description: One or more requested products do not have registered stock.
           content:
@@ -168,7 +188,8 @@ paths:
       summary: Retrieve a stock reservation by order ID
       description: >-
         Returns the current status and product lines of the stock reservation
-        associated with the given order ID.
+        associated with the given order ID. Requires ADMIN or ORDER_SERVICE
+        role.
       parameters:
         - name: orderId
           in: path
@@ -186,6 +207,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN or ORDER_SERVICE role.
         '404':
           description: No reservation exists for the given order ID.
           content:
@@ -200,7 +225,8 @@ paths:
         Transitions a RESERVED reservation to RELEASED and restores all
         reserved quantities back to available stock (typically when payment is
         declined). Idempotent if the reservation is already RELEASED; returns
-        409 if the reservation was already CONFIRMED.
+        409 if the reservation was already CONFIRMED. Requires ADMIN or
+        ORDER_SERVICE role.
       parameters:
         - name: orderId
           in: path
@@ -218,6 +244,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN or ORDER_SERVICE role.
         '404':
           description: No reservation exists for the given order ID.
           content:
@@ -237,7 +267,7 @@ paths:
         Transitions a RESERVED reservation to CONFIRMED and permanently
         consumes the reserved quantities (typically when payment is approved).
         Idempotent if the reservation is already CONFIRMED; returns 409 if the
-        reservation was already RELEASED.
+        reservation was already RELEASED. Requires ADMIN or ORDER_SERVICE role.
       parameters:
         - name: orderId
           in: path
@@ -255,6 +285,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Authenticated caller does not have the ADMIN or ORDER_SERVICE role.
         '404':
           description: No reservation exists for the given order ID.
           content:
@@ -266,6 +300,12 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak OAuth2/OIDC JWT access token issued by the NEXUS realm.
   schemas:
     RegisterStockRequest:
       type: object

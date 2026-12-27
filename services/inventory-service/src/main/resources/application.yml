@@ -11,6 +11,12 @@ quarkus:
       strategy: validate
   flyway:
     migrate-at-start: true
+  oidc:
+    auth-server-url: ${OIDC_AUTH_SERVER_URL:http://localhost:8180/realms/nexus}
+    application-type: service
+  keycloak:
+    devservices:
+      enabled: false
 
 "%dev":
   quarkus:

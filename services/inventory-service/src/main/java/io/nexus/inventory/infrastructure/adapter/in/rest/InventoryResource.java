@@ -12,6 +12,7 @@ import io.nexus.inventory.infrastructure.adapter.in.rest.generated.model.Reserva
 import io.nexus.inventory.infrastructure.adapter.in.rest.generated.model.ReservationResponse;
 import io.nexus.inventory.infrastructure.adapter.in.rest.generated.model.ReserveStockRequest;
 import io.nexus.inventory.infrastructure.adapter.in.rest.generated.model.StockResponse;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import java.util.UUID;
@@ -36,6 +37,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed("ADMIN")
   public RestResponse<StockResponse> registerStock(RegisterStockRequest request) {
     Stock stock = stockUseCase.register(request.getProductId(), request.getQuantity());
     LOG.info("Registered stock: productId={}, available={}", stock.productId(), stock.available());
@@ -43,6 +45,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed("ADMIN")
   public RestResponse<StockResponse> getStock(UUID productId) {
     Stock stock = stockUseCase.getStock(productId);
     LOG.debug("Retrieved stock: productId={}, available={}, reserved={}",
@@ -51,6 +54,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed("ADMIN")
   public RestResponse<StockResponse> adjustStock(UUID productId, AdjustStockRequest request) {
     Stock stock = stockUseCase.adjust(productId, request.getDelta());
     LOG.info("Adjusted stock: productId={}, delta={}, available={}, reserved={}",
@@ -59,6 +63,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed({"ADMIN", "ORDER_SERVICE"})
   public RestResponse<ReservationResponse> reserveStock(UUID orderId, ReserveStockRequest request) {
     try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
       LOG.info("Reserving stock for order: lines={}",
@@ -72,6 +77,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed({"ADMIN", "ORDER_SERVICE"})
   public RestResponse<ReservationResponse> getReservation(UUID orderId) {
     try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
       Reservation reservation = reservationUseCase.getReservation(orderId);
@@ -81,6 +87,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed({"ADMIN", "ORDER_SERVICE"})
   public RestResponse<ReservationResponse> releaseReservation(UUID orderId) {
     try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
       Reservation reservation = reservationUseCase.release(orderId);
@@ -90,6 +97,7 @@ public class InventoryResource implements InventoryApi {
   }
 
   @Override
+  @RolesAllowed({"ADMIN", "ORDER_SERVICE"})
   public RestResponse<ReservationResponse> confirmReservation(UUID orderId) {
     try (var ignored = MDC.putCloseable("orderId", orderId.toString())) {
       Reservation reservation = reservationUseCase.confirm(orderId);
