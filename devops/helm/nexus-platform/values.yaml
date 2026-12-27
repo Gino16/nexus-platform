@@ -44,8 +44,8 @@ services:
   catalog:
     name: catalog-service
     image:
-      repository: nexus/catalog-service-jvm
-      tag: "1.0.0-SNAPSHOT"
+      repository: ghcr.io/gino16/nexus-catalog-service
+      tag: "latest"
     replicas: 1
     port: 8080
     dbUrlEnv: DB_URL
@@ -67,8 +67,8 @@ services:
   inventory:
     name: inventory-service
     image:
-      repository: nexus/inventory-service-jvm
-      tag: "1.0.0-SNAPSHOT"
+      repository: ghcr.io/gino16/nexus-inventory-service
+      tag: "latest"
     replicas: 1
     port: 8081
     dbUrlEnv: INVENTORY_DB_URL
@@ -90,8 +90,8 @@ services:
   order:
     name: order-service
     image:
-      repository: nexus/order-service-jvm
-      tag: "1.0.0-SNAPSHOT"
+      repository: ghcr.io/gino16/nexus-order-service
+      tag: "latest"
     replicas: 1
     port: 8082
     dbUrlEnv: ORDER_DB_URL
@@ -113,8 +113,8 @@ services:
   payment:
     name: payment-service
     image:
-      repository: nexus/payment-service-jvm
-      tag: "1.0.0-SNAPSHOT"
+      repository: ghcr.io/gino16/nexus-payment-service
+      tag: "latest"
     replicas: 1
     port: 8083
     dbUrlEnv: PAYMENT_DB_URL

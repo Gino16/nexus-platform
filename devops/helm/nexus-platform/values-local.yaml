@@ -2,6 +2,7 @@
 # infrastructure runs via devops/compose.yaml and the 4 microservices run in kind
 # attached to the Docker Compose network (typically `devops_default`).
 global:
+  imagePullPolicy: Always
   serviceType: NodePort
 
 dependencies:
