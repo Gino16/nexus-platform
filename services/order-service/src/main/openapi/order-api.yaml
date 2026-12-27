@@ -7,9 +7,12 @@ info:
     NEXUS platform. Order submission validates active catalog products, captures
     immutable unit-price snapshots in PEN, and triggers an asynchronous saga
     coordinating inventory reservation and simulated payment authorization.
+    All endpoints require a Keycloak OAuth2/OIDC Bearer token.
 servers:
   - url: /api/v1
     description: NEXUS Orders API v1 base path
+security:
+  - bearerAuth: []
 tags:
   - name: Orders
     description: Operations for submitting purchase orders, listing orders, and checking their processing status.
@@ -21,8 +24,11 @@ paths:
       summary: List purchase orders
       description: >-
         Returns a paginated list of purchase orders ordered by newest first
-        (createdAt descending, then orderId descending). Supports optional
-        filtering by customerId and order lifecycle status.
+        (createdAt descending, then orderId descending). Requires CUSTOMER or
+        ADMIN role. Customers are restricted to their own orders (derived from
+        the JWT subject claim and returning 403 if another customerId is
+        requested); administrators can list all orders or filter by any
+        customerId.
       parameters:
         - name: page
           in: query
@@ -42,7 +48,7 @@ paths:
             maximum: 100
         - name: customerId
           in: query
-          description: Optional customer UUID filter to list orders belonging to a specific customer.
+          description: Optional customer UUID filter. For CUSTOMER callers, must be omitted or match the JWT sub claim.
           schema:
             type: string
             format: uuid
@@ -65,19 +71,25 @@ paths:
               schema: {$ref: '#/components/schemas/OrderListResponse'}
         '400':
           description: Invalid pagination parameters, malformed UUID, or unsupported status filter.
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Caller lacks CUSTOMER/ADMIN role or attempted to list another customer's orders.
   /orders/{orderId}:
     put:
       tags: [Orders]
       operationId: submitOrder
       summary: Submit a purchase order with a client-generated ID for retries
       description: >-
-        Accepts a purchase order identified by a client-generated UUID. Resolves
-        active product prices from the catalog service, persists the order in
-        PENDING status with unit-price snapshots, and schedules asynchronous
-        inventory reservation and simulated payment processing. Retrying with
-        the same order ID and identical request returns the existing order
-        idempotently; retrying with a different customer, payment outcome, or
-        line set returns 409.
+        Accepts a purchase order identified by a client-generated UUID. Requires
+        the CUSTOMER role, and customerId in the request body must match the
+        JWT sub claim (kept in the payload for traceability). Resolves active
+        product prices from the catalog service, persists the order in PENDING
+        status with unit-price snapshots, and schedules asynchronous inventory
+        reservation and simulated payment processing. Retrying with the same
+        order ID and identical request returns the existing order idempotently;
+        retrying with a different customer, payment outcome, or line set
+        returns 409.
       parameters:
         - name: orderId
           in: path
@@ -86,7 +98,7 @@ paths:
           schema: {type: string, format: uuid}
       requestBody:
         required: true
-        description: Customer identifier, simulated payment outcome, and requested product lines.
+        description: Customer identifier (must match JWT sub), simulated payment outcome, and requested product lines.
         content:
           application/json:
             schema: {$ref: '#/components/schemas/OrderRequest'}
@@ -98,6 +110,10 @@ paths:
               schema: {$ref: '#/components/schemas/OrderResponse'}
         '400':
           description: Invalid order payload, duplicate products, non-positive quantity, or product not active/found in catalog.
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Caller lacks the CUSTOMER role or request customerId does not match the JWT sub claim.
         '409':
           description: Order ID was already used for a different customer, payment outcome, or set of lines.
         '503':
@@ -109,7 +125,9 @@ paths:
       description: >-
         Returns the current status, line items with captured unit-price
         snapshots, total amount in PEN, creation timestamp, and optional
-        rejection reason for a purchase order.
+        rejection reason for a purchase order. Requires CUSTOMER or ADMIN role.
+        Customers may only retrieve orders whose customerId matches their JWT
+        sub claim; administrators may inspect any order.
       parameters:
         - name: orderId
           in: path
@@ -122,9 +140,19 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/OrderResponse'}
+        '401':
+          description: Missing or invalid OAuth2/OIDC Bearer token.
+        '403':
+          description: Caller lacks CUSTOMER/ADMIN role or attempted to access another customer's order.
         '404':
           description: No purchase order was found for the given ID.
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Keycloak OAuth2/OIDC JWT access token issued by the NEXUS realm.
   schemas:
     OrderRequest:
       type: object
@@ -134,7 +162,7 @@ components:
         customerId:
           type: string
           format: uuid
-          description: Unique identifier of the customer placing the order.
+          description: Unique identifier of the customer placing the order (kept for traceability; must match the JWT sub claim).
         paymentOutcome:
           type: string
           enum: [APPROVED, DECLINED]

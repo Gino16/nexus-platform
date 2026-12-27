@@ -1,6 +1,7 @@
 package io.nexus.order.infrastructure.adapter.in.rest;
 
 import io.nexus.order.domain.exception.OrderFailure;
+import io.quarkus.security.ForbiddenException;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.Map;
@@ -24,5 +25,16 @@ public class OrderExceptionMapper {
     return Response.status(status).type("application/json")
         .entity(Map.of("code", exception.reason().name(), "message", exception.getMessage(),
             "details", List.of())).build();
+  }
+
+  @ServerExceptionMapper
+  Response map(ForbiddenException exception) {
+    String message = exception.getMessage() == null || exception.getMessage().isBlank()
+        ? "Forbidden"
+        : exception.getMessage();
+    LOG.warn("Order access denied: message={}", message);
+    return Response.status(Response.Status.FORBIDDEN).type("application/json")
+        .entity(Map.of("code", "FORBIDDEN", "message", message, "details", List.of()))
+        .build();
   }
 }

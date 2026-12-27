@@ -13,6 +13,19 @@ quarkus:
       url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5434/nexus_order}
   flyway:
     migrate-at-start: true
+  oidc:
+    auth-server-url: ${OIDC_AUTH_SERVER_URL:http://localhost:8180/realms/nexus}
+    application-type: service
+  oidc-client:
+    auth-server-url: ${OIDC_AUTH_SERVER_URL:http://localhost:8180/realms/nexus}
+    client-id: ${ORDER_OIDC_CLIENT_ID:nexus-order-service}
+    credentials:
+      secret: ${ORDER_OIDC_CLIENT_SECRET:nexus_order_service_local_only}
+    grant:
+      type: client
+  keycloak:
+    devservices:
+      enabled: false
   hibernate-orm:
     schema-management:
       strategy: validate
