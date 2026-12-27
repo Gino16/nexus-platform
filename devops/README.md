@@ -1,7 +1,7 @@
 # Local development infrastructure
 
-Docker Compose starts Kafka and one PostgreSQL instance for each service. Start the Quarkus
-services separately with the Maven Wrapper.
+Docker Compose starts Kafka, Keycloak, and one PostgreSQL instance for each service. Start the
+Quarkus services separately with the Maven Wrapper.
 
 ## Start local infrastructure
 
@@ -55,3 +55,21 @@ The [order service README](../services/order-service/README.md#kafka-terminal-ev
 terminal events and how to inspect the topic.
 
 Payment PostgreSQL listens on `localhost:5435` and uses the `payment-postgres-data` volume.
+
+## Keycloak (OAuth2/OIDC)
+
+Keycloak listens on `http://localhost:8180` and auto-imports the `nexus` realm from
+`devops/keycloak/nexus-realm.json` at startup:
+
+- **Demo users** (via public client `nexus-api`): `admin`/`admin123` (`ADMIN`),
+  `customer1`/`customer123` (`CUSTOMER`), and `customer2`/`customer123` (`CUSTOMER`).
+- **M2M service client**: confidential client `nexus-order-service` (`client_credentials`, role
+  `ORDER_SERVICE`) used by `order-service` when calling `inventory-service`.
+
+Obtain an access token for manual testing:
+
+```bash
+curl -s -X POST http://localhost:8180/realms/nexus/protocol/openid-connect/token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=password&client_id=nexus-api&username=admin&password=admin123"
+```

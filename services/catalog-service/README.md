@@ -5,6 +5,10 @@ The `page` query parameter starts at `0`, so `page=0` returns `pageNumber: 1`. `
 all active products matching the filters across pages. `hasNextPage` indicates whether another page exists.
 [OpenAPI contract](src/main/openapi/catalog-api.yaml)
 
+Public reads (`GET /api/v1/products` and `GET /api/v1/products/{productId}`) are open (`@PermitAll`).
+Write operations (`POST /api/v1/products` and `PUT /api/v1/products/{productId}`) require a Keycloak
+OAuth2/OIDC Bearer JWT with the `ADMIN` role (`quarkus-oidc`, realm `nexus`).
+
 This project uses Quarkus, the Supersonic Subatomic Java Framework.
 
 If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.

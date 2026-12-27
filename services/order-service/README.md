@@ -4,7 +4,7 @@ The local checkout flow uses catalog on port 8080, inventory on port 8081, and o
 Each service owns its own PostgreSQL database. From the repository root, start the databases:
 
 ```bash
-docker compose -f devops/compose.yaml up -d --wait catalog-postgres inventory-postgres order-postgres payment-postgres kafka
+docker compose -f devops/compose.yaml up -d --wait catalog-postgres inventory-postgres order-postgres payment-postgres kafka keycloak
 ```
 
 Run each service in a separate terminal. If the wrapper lacks execute permission, invoke it with Bash.
@@ -32,14 +32,23 @@ stores a terminal notification event in the same transaction as the order state.
 publisher sends terminal events to Kafka. A subscriber in the notification consumer group logs each
 event. The checkout uses HTTP for catalog and inventory, and Kafka to request and receive
 [simulated payments](../payment-service/README.md). Orders wait in `PROCESSING` while payment is
-unavailable. Keycloak authentication and customer ownership checks remain pending. The order API is
-bound to loopback by default for local use.
+unavailable. All endpoints are secured with Keycloak OAuth2/OIDC (`quarkus-oidc`):
+`PUT /api/v1/orders/{orderId}` requires `CUSTOMER` and validates that `customerId` matches the JWT
+`sub` claim (kept in the payload for traceability); `GET /api/v1/orders` and
+`GET /api/v1/orders/{orderId}` enforce customer ownership (customers see only their own orders,
+while `ADMIN` can inspect all orders). Calls to `inventory-service` attach an M2M
+`client_credentials` token (`ORDER_SERVICE`) automatically via `@OidcClientFilter`. The order API
+is bound to loopback by default for local use.
 
-Run the checkout tests with all four services running:
+Run the checkout tests with all four services and Keycloak running:
 
 ```bash
 python3 services/order-service/src/test/integration/test_checkout.py
 ```
+
+The script fetches Keycloak tokens automatically from `KEYCLOAK_TOKEN_URL` (default
+`http://localhost:8180/realms/nexus/protocol/openid-connect/token`) and verifies authorization,
+ownership isolation, and end-to-end checkout.
 
 The test uses fresh IDs and leaves test records in the local databases. Import
 [the OpenAPI contract](src/main/openapi/order-api.yaml) for manual calls.

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "NEXUS | APIs locales",
-    "description": "Colección para el MVP educativo de NEXUS. Inicia PostgreSQL, Kafka y los cuatro servicios siguiendo services/order-service/README.md.\n\nEjecuta la colección completa en el orden mostrado. Configura una pausa de 500 ms entre solicitudes en el Collection Runner.\n\nLa carpeta Catálogo crea dos productos nuevos por ejecución. Inventario registra su stock y Pedidos usa esos mismos productos.\n\nSi envías las solicitudes manualmente, repite cada consulta de pedido mientras devuelva PENDING o PROCESSING antes de continuar.\n\nLos pagos APPROVED y DECLINED son simulados. La ejecución deja productos, reservas y pedidos en las bases locales.",
+    "description": "Colección para el MVP educativo de NEXUS. Inicia PostgreSQL, Kafka, Keycloak (http://localhost:8180) y los cuatro servicios siguiendo services/order-service/README.md.\n\nEjecuta la colección completa en el orden mostrado. La carpeta '0. Autenticación (Keycloak)' obtiene los tokens Bearer para admin, customer1 (guardando su claim sub en customerId) y customer2 antes de ejecutar las demás solicitudes. Configura una pausa de 500 ms entre solicitudes en el Collection Runner.\n\nLa carpeta Catálogo crea dos productos nuevos por ejecución. Inventario registra su stock y Pedidos usa esos mismos productos. La carpeta final 'Seguridad y Listado de Pedidos' comprueba el listado paginado, el ownership entre clientes y los rechazos HTTP 403.\n\nSi envías las solicitudes manualmente, repite cada consulta de pedido mientras devuelva PENDING o PROCESSING antes de continuar.\n\nLos pagos APPROVED y DECLINED son simulados. La ejecución deja productos, reservas y pedidos en las bases locales.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -74,9 +74,253 @@
       "key": "orderPollStartedAt",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180",
+      "type": "string"
+    },
+    {
+      "key": "keycloakRealm",
+      "value": "nexus",
+      "type": "string"
+    },
+    {
+      "key": "keycloakClientId",
+      "value": "nexus-api",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "customer2Token",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
+    {
+      "name": "0. Autenticación (Keycloak)",
+      "description": "Obtiene los tokens OAuth2/OIDC (JWT) desde el realm nexus de Keycloak para los usuarios demo.",
+      "item": [
+        {
+          "name": "1. Obtener token ADMIN (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Devuelve access_token\", function () {",
+                  "    pm.expect(body.access_token).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"adminToken\", body.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{keycloakClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "admin",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "admin123",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{keycloakRealm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Obtener token CUSTOMER 1 (customer1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Devuelve access_token\", function () {",
+                  "    pm.expect(body.access_token).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"customerToken\", body.access_token);",
+                  "const seg = body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "const padded = seg + '='.repeat((4 - seg.length % 4) % 4);",
+                  "const claims = JSON.parse(atob(padded));",
+                  "pm.test(\"El token contiene sub UUID\", function () {",
+                  "    pm.expect(claims.sub).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"customerId\", claims.sub);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{keycloakClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "customer1",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "customer123",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{keycloakRealm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Obtener token CUSTOMER 2 (customer2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Devuelve access_token\", function () {",
+                  "    pm.expect(body.access_token).to.be.a(\"string\").and.not.be.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"customer2Token\", body.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{keycloakClientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "customer2",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "customer123",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakUrl}}/realms/{{keycloakRealm}}/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakUrl}}"
+              ],
+              "path": [
+                "realms",
+                "{{keycloakRealm}}",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
     {
       "name": "Catálogo",
       "description": "Crea los dos productos que se usan en Inventario y Pedidos.",
@@ -144,6 +388,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -202,6 +456,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -563,6 +827,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -661,6 +935,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -760,6 +1044,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -815,6 +1109,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -869,6 +1173,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -926,6 +1240,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -1070,6 +1394,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -1581,7 +1915,17 @@
           },
           "response": []
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{adminToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Pedidos",
@@ -1595,7 +1939,6 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set(\"customerId\", pm.variables.replaceIn(\"{{$guid}}\"));",
                   "pm.collectionVariables.set(\"approvedOrderId\", pm.variables.replaceIn(\"{{$guid}}\"));",
                   "pm.collectionVariables.unset(\"orderPollStartedAt\");"
                 ]
@@ -1649,6 +1992,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -1700,7 +2053,17 @@
                 "{{approvedOrderId}}"
               ]
             },
-            "description": "El Runner vuelve a consultar mientras el pedido está pendiente o en proceso, durante un máximo de 20 segundos desde la primera consulta. Si envías manualmente, repite esta solicitud hasta ver el estado final."
+            "description": "El Runner vuelve a consultar mientras el pedido está pendiente o en proceso, durante un máximo de 20 segundos desde la primera consulta. Si envías manualmente, repite esta solicitud hasta ver el estado final.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
           },
           "response": []
         },
@@ -1740,6 +2103,16 @@
                 "v1",
                 "reservations",
                 "{{approvedOrderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
               ]
             }
           },
@@ -1806,6 +2179,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -1858,7 +2241,17 @@
                 "{{declinedOrderId}}"
               ]
             },
-            "description": "El Runner vuelve a consultar mientras el pedido está pendiente o en proceso, durante un máximo de 20 segundos desde la primera consulta. Si envías manualmente, repite esta solicitud hasta ver el estado final."
+            "description": "El Runner vuelve a consultar mientras el pedido está pendiente o en proceso, durante un máximo de 20 segundos desde la primera consulta. Si envías manualmente, repite esta solicitud hasta ver el estado final.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
           },
           "response": []
         },
@@ -1898,6 +2291,16 @@
                 "v1",
                 "reservations",
                 "{{declinedOrderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
               ]
             }
           },
@@ -1964,6 +2367,16 @@
                   "language": "json"
                 }
               }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -2016,7 +2429,17 @@
                 "{{insufficientOrderId}}"
               ]
             },
-            "description": "El Runner vuelve a consultar mientras el pedido está pendiente o en proceso, durante un máximo de 20 segundos desde la primera consulta. Si envías manualmente, repite esta solicitud hasta ver el estado final."
+            "description": "El Runner vuelve a consultar mientras el pedido está pendiente o en proceso, durante un máximo de 20 segundos desde la primera consulta. Si envías manualmente, repite esta solicitud hasta ver el estado final.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
           },
           "response": []
         },
@@ -2051,6 +2474,16 @@
                 "v1",
                 "reservations",
                 "{{insufficientOrderId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
               ]
             }
           },
@@ -2094,6 +2527,16 @@
                 "stocks",
                 "{{productId}}"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
@@ -2136,6 +2579,226 @@
                 "stocks",
                 "{{secondProductId}}"
               ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Seguridad y Listado de Pedidos",
+      "description": "Verifica el listado paginado de pedidos, el ownership entre clientes y la autorización por rol.",
+      "item": [
+        {
+          "name": "1. Listar pedidos propios (CUSTOMER 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Incluye pageData y el pedido aprobado del cliente\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.pageData).to.be.an(\"object\");",
+                  "    pm.expect(body.data.map(o => o.orderId)).to.include(pm.collectionVariables.get(\"approvedOrderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{orderBaseUrl}}/api/v1/orders",
+              "host": [
+                "{{orderBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Rechazar lectura de pedido ajeno (CUSTOMER 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer2Token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{orderBaseUrl}}/api/v1/orders/{{approvedOrderId}}",
+              "host": [
+                "{{orderBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{approvedOrderId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Inspeccionar pedido de cliente como ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"ADMIN puede leer el pedido del cliente\", function () {",
+                  "    const order = pm.response.json();",
+                  "    pm.expect(order.orderId).to.equal(pm.collectionVariables.get(\"approvedOrderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{orderBaseUrl}}/api/v1/orders/{{approvedOrderId}}",
+              "host": [
+                "{{orderBaseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "orders",
+                "{{approvedOrderId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Rechazar creación de producto sin rol ADMIN (CUSTOMER 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"No autorizado\",\n  \"description\": \"Debe fallar\",\n  \"price\": 10.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []

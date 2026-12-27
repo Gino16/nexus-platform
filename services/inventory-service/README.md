@@ -28,16 +28,28 @@ of line order. Repeating a release or confirmation returns the current state. A 
 lines or a conflicting transition returns `409`. If any line is missing stock or requests more than
 is available, the entire reservation rolls back.
 
+## Security
+
+All endpoints require a Keycloak OAuth2/OIDC Bearer JWT (`quarkus-oidc`, realm `nexus`):
+
+- `/stocks/**` (`POST /stocks`, `GET /stocks/{productId}`, `POST /stocks/{productId}/adjustments`)
+  requires the `ADMIN` role.
+- `/reservations/**` (`PUT /reservations/{orderId}`, `GET /reservations/{orderId}`,
+  `PUT /reservations/{orderId}/release`, `PUT /reservations/{orderId}/confirm`) requires `ADMIN` or
+  `ORDER_SERVICE` (obtained via M2M `client_credentials` by `order-service`).
+
 ## Integration tests
 
-With inventory and PostgreSQL running locally, execute from the repository root:
+With inventory, PostgreSQL, and Keycloak running locally, execute from the repository root:
 
 ```bash
 python3 services/inventory-service/src/test/integration/test_inventory.py
 ```
 
-Set `INVENTORY_BASE_URL` if the API runs at a different address. The scenarios use fresh UUIDs
-and leave their stock and reservation records in the database. Run them against a local test database.
+The script fetches tokens automatically from `KEYCLOAK_TOKEN_URL` (default
+`http://localhost:8180/realms/nexus/protocol/openid-connect/token`). Set `INVENTORY_BASE_URL` if the
+API runs at a different address. The scenarios use fresh UUIDs and leave their stock and reservation
+records in the database. Run them against a local test database.
 
 ## Container packaging
 

@@ -1,6 +1,6 @@
 # NEXUS — Cloud-Native Commerce Platform
 
-NEXUS is an educational portfolio project demonstrating the design, implementation, and integration of a cloud-native, API-first commerce platform using **Java 21**, **Quarkus**, **Hexagonal Architecture**, **PostgreSQL**, and **Apache Kafka**.
+NEXUS is an educational portfolio project demonstrating the design, implementation, and integration of a cloud-native, API-first commerce platform using **Java 21**, **Quarkus**, **Hexagonal Architecture**, **PostgreSQL**, **Apache Kafka**, and **Keycloak (OAuth2/OIDC)**.
 
 > **Scope note:** This is a portfolio/learning system, not a commercial production application. Payments are **simulated** (in `PEN`) and no real financial transactions are performed. See [Software Requirements](documentation/requirements.md) for the full MVP scope.
 
@@ -13,6 +13,7 @@ NEXUS is an educational portfolio project demonstrating the design, implementati
 - **Database per Microservice** ([ADR-003](documentation/architecture/adr/ADR-003-Microservices-data-ownership.md)): each service owns its own PostgreSQL database and Flyway migrations.
 - **Contract-First APIs**: Documented OpenAPI 3 specs (`src/main/openapi/*.yaml`) generate JAX-RS interfaces and DTOs at build time; Kafka payment events are documented in AsyncAPI 3 (`documentation/architecture/integrations/payment-events.yaml`).
 - **Resilient Service-to-Service HTTP**: `order-service` calls `catalog-service` and `inventory-service` through Quarkus REST Client with externalized Resilience4j retries and circuit breakers (`application.yml`).
+- **Identity & Access Management ([ADR-005](documentation/architecture/adr/ADR-005-Identity-Access-Management.md))**: Keycloak (`nexus` realm) issues OAuth2/OIDC JWTs validated statelessly via JWKS in `quarkus-oidc`; `order-service` authenticates M2M calls to `inventory-service` with `client_credentials` (`@OidcClientFilter`, role `ORDER_SERVICE`) and enforces order ownership by JWT `sub`.
 - **Event-Driven Integration, Saga & Transactional Outbox** ([ADR-004](documentation/architecture/adr/ADR-004-Event-driven-architecture.md), [ADR-006](documentation/architecture/adr/ADR-006-Saga-pattern.md), [ADR-007](documentation/architecture/adr/ADR-007-Transactional-outboox.md)):
   - Checkout snapshots active product prices from Catalog over HTTP, reserves/confirms/releases stock in Inventory over HTTP (idempotently by `orderId`), and coordinates simulated payments and terminal order notifications (`OrderConfirmed` / `OrderRejected`) asynchronously via Kafka with retry topics and dead-letter queues.
   - See [Order Flow](documentation/architecture/integrations/order-flow.md) and [C4 Level 2 Containers](documentation/architecture/c4/level2-containers.md).
@@ -56,7 +57,7 @@ Copy-Item devops\.env.example .env
 
 > The sample credentials in `devops/.env.example` are for local development only. `.env` is ignored by Git.
 
-### 2. Start local infrastructure (PostgreSQL x4 + Kafka)
+### 2. Start local infrastructure (PostgreSQL x4 + Kafka + Keycloak)
 
 ```bash
 docker compose -f devops/compose.yaml up -d --wait
@@ -68,6 +69,25 @@ This starts:
 - `order-postgres` (`localhost:5434`)
 - `payment-postgres` (`localhost:5435`)
 - `kafka` in KRaft mode (`localhost:9092`)
+- `keycloak` (`localhost:8180`, realm `nexus` auto-imported from `devops/keycloak/nexus-realm.json`)
+
+### Authentication & Roles (Keycloak)
+
+| Username | Password | Role | Access |
+| --- | --- | --- | --- |
+| `admin` | `admin123` | `ADMIN` | Manage catalog products and stock, inspect reservations and all orders |
+| `customer1` | `customer123` | `CUSTOMER` | Browse active products, submit orders, view only own orders |
+| `customer2` | `customer123` | `CUSTOMER` | Second customer for verifying cross-customer isolation (`403`) |
+
+> The service client `nexus-order-service` uses `client_credentials` to obtain an M2M token with role `ORDER_SERVICE` for reservation calls to `inventory-service`.
+
+Obtain an access token locally:
+
+```bash
+curl -s -X POST http://localhost:8180/realms/nexus/protocol/openid-connect/token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "grant_type=password&client_id=nexus-api&username=admin&password=admin123"
+```
 
 ### 3. Start the four Quarkus services
 
@@ -166,7 +186,7 @@ docker compose -f devops/compose.yaml exec kafka /opt/kafka/bin/kafka-console-co
 
 ## Roadmap / Next Milestones
 
-- [ ] **Identity & Access Management ([ADR-005](documentation/architecture/adr/ADR-005-Identity-Access-Management.md)):** Keycloak integration (OAuth2/OIDC), `CUSTOMER` / `ADMIN` role enforcement, and order ownership validation.
+- [x] **Identity & Access Management ([ADR-005](documentation/architecture/adr/ADR-005-Identity-Access-Management.md)):** Keycloak integration (OAuth2/OIDC), `CUSTOMER` / `ADMIN` / `ORDER_SERVICE` role enforcement, M2M client credentials, and order ownership validation.
 - [ ] **CI Pipeline:** GitHub Actions workflow to build and run automated tests.
 - [ ] **Observability:** Structured JSON logs, correlation ID propagation, and OpenTelemetry tracing.
 - [ ] **Cloud Deployment:** Kubernetes manifests and Helm charts (JVM and native Dockerfiles are ready in all four services).

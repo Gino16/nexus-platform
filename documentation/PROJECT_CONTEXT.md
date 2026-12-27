@@ -12,7 +12,7 @@ NEXUS is an educational portfolio project demonstrating a cloud-native commerce 
 - Hexagonal architecture. Keep business/domain types framework-independent.
 - Contract-first HTTP APIs: OpenAPI is the source of truth; generated code is build output and must not be edited directly.
 - Catalog, inventory, orders, and payments each own a PostgreSQL database and use Panache in their persistence adapters.
-- Docker Compose runs the four local databases and Kafka. Start the Quarkus services separately with the root Maven Wrapper.
+- Docker Compose runs the four local databases, Kafka, and Keycloak. Start the Quarkus services separately with the root Maven Wrapper.
 - Unit tests: JUnit 5, Mockito `@Mock` / `@InjectMocks`, AAA. Prefer YAGNI and DRY.
 - Root `AGENTS.md` carries the instructions Codex should follow when opening this repository.
 
@@ -58,11 +58,15 @@ The checkout startup instructions and integration tests are in the [order servic
 `APPROVED` or `DECLINED` outcome in PEN. It persists one authorization per order ID in its own database
 and publishes the result back to Kafka. [Payment service README](../services/payment-service/README.md)
 
-### Pending identity and access control
+### Identity and access control
 
-Keycloak authentication, `CUSTOMER` and `ADMIN` authorization, and order ownership checks remain pending.
-The order API currently takes `customerId` from the request body and looks up orders by order ID.
-[ADR 005](architecture/adr/ADR-005-Identity-Access-Management.md)
+Keycloak OAuth2/OIDC authentication and role-based authorization are implemented ([ADR 005](architecture/adr/ADR-005-Identity-Access-Management.md)):
+
+- `devops/compose.yaml` runs Keycloak on port `8180` and auto-imports `devops/keycloak/nexus-realm.json` (realm `nexus`, roles `CUSTOMER`, `ADMIN`, and `ORDER_SERVICE`, public client `nexus-api`, confidential M2M client `nexus-order-service`, and demo users `admin`, `customer1`, and `customer2`).
+- `catalog-service`, `inventory-service`, and `order-service` use `quarkus-oidc` (`application-type: service`) for stateless JWT validation via JWKS.
+- `order-service` uses `quarkus-rest-client-oidc-filter` (`@OidcClientFilter` on `InventoryRestClient`) to obtain `client_credentials` tokens (`ORDER_SERVICE`) for calls to `inventory-service`.
+- `PUT /api/v1/orders/{orderId}` keeps `customerId` in the request body for traceability and enforces that it matches the JWT `sub` claim.
+- `GET /api/v1/orders/{orderId}` and `GET /api/v1/orders` enforce customer ownership (customers can only access their own orders; `ADMIN` can inspect any order).
 
 ## Useful commands
 

@@ -1,6 +1,6 @@
 # C4 Level 2 — Local containers
 
-The diagram shows the implemented local checkout flow. Docker Compose runs PostgreSQL and Kafka. The four Quarkus services run separately through the Maven Wrapper. [Local setup](../../../devops/README.md)
+The diagram shows the implemented local checkout flow. Docker Compose runs PostgreSQL, Kafka, and Keycloak. The four Quarkus services run separately through the Maven Wrapper. [Local setup](../../../devops/README.md)
 
 ```mermaid
 flowchart TB
@@ -14,6 +14,10 @@ flowchart TB
         payment["Payment Service<br/>Quarkus<br/>Simulated authorizations"]
     end
 
+    subgraph identity["Identity"]
+        keycloak["Keycloak<br/>OAuth2 / OIDC (nexus realm)"]
+    end
+
     subgraph messaging["Messaging"]
         kafka[("Apache Kafka")]
     end
@@ -25,14 +29,17 @@ flowchart TB
         dbpayment[("Payment authorizations")]
     end
 
+    customer -->|"Authenticate (JWT)"| keycloak
+    admin -->|"Authenticate (JWT)"| keycloak
     customer -->|"Browse active products"| catalog
-    customer -->|"Submit and read orders"| order
+    customer -->|"Submit and read own orders"| order
     admin -->|"Manage products"| catalog
     admin -->|"Manage stock"| inventory
-    admin -->|"Read orders"| order
+    admin -->|"Read all orders"| order
 
+    order -->|"Request M2M token (ORDER_SERVICE)"| keycloak
     order -->|"HTTP · Read active products and prices"| catalog
-    order -->|"HTTP · Reserve, confirm or release stock"| inventory
+    order -->|"HTTP · Reserve, confirm or release stock (M2M JWT)"| inventory
     order -->|"Publish payment requests and terminal events"| kafka
     kafka -->|"Deliver payment results and terminal events"| order
     kafka -->|"Deliver payment requests"| payment
@@ -45,4 +52,4 @@ flowchart TB
 
 ```
 
-The order service logs terminal events through its notification consumer. Keycloak authentication, role enforcement, and order ownership checks are pending. [Order flow](../integrations/order-flow.md) · [ADR 005](../adr/ADR-005-Identity-Access-Management.md)
+The order service logs terminal events through its notification consumer. Keycloak OIDC authentication, role enforcement (`CUSTOMER`, `ADMIN`, `ORDER_SERVICE`), and order ownership checks are implemented across catalog, inventory, and order services. [Order flow](../integrations/order-flow.md) · [ADR 005](../adr/ADR-005-Identity-Access-Management.md)
