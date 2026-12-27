@@ -14,7 +14,9 @@ NEXUS is an educational portfolio project demonstrating the design, implementati
 - **Contract-First APIs**: Documented OpenAPI 3 specs (`src/main/openapi/*.yaml`) generate JAX-RS interfaces and DTOs at build time; Kafka payment events are documented in AsyncAPI 3 (`documentation/architecture/integrations/payment-events.yaml`).
 - **Resilient Service-to-Service HTTP**: `order-service` calls `catalog-service` and `inventory-service` through Quarkus REST Client with externalized Resilience4j retries and circuit breakers (`application.yml`).
 - **Identity & Access Management ([ADR-005](documentation/architecture/adr/ADR-005-Identity-Access-Management.md))**: Keycloak (`nexus` realm) issues OAuth2/OIDC JWTs validated statelessly via JWKS in `quarkus-oidc`; `order-service` authenticates M2M calls to `inventory-service` with `client_credentials` (`@OidcClientFilter`, role `ORDER_SERVICE`) and enforces order ownership by JWT `sub`.
-- **Observability Base**: Structured JSON logging across all four services (`quarkus-logging-json`, toggleable via `LOG_JSON=false`) and end-to-end `X-Correlation-Id` propagation through HTTP filters, REST clients, scheduler MDC, and Kafka headers.
+- **Observability Stack**: Structured JSON logging (`quarkus-logging-json`, toggleable via `LOG_JSON=false`), end-to-end `X-Correlation-Id` propagation across HTTP/Kafka, OpenTelemetry OTLP tracing (`quarkus-opentelemetry` → Grafana Tempo), Prometheus metrics (`/q/metrics`), SmallRye health probes (`/q/health`), and provisioned Grafana dashboards.
+- **Redis Cache-Aside (`catalog-service`)**: `CachedProductRepository` wraps `PostgresProductRepository` at the persistence port with TTL caching (`CATALOG_CACHE_TTL`), invalidation on updates, and fail-safe fallback to PostgreSQL.
+- **Kubernetes & Helm**: Production-style Helm chart in `devops/helm/nexus-platform` (Deployments, Services, ConfigMap, Secret, optional Ingress & HPA, health probes, and Prometheus scrape annotations).
 - **Event-Driven Integration, Saga & Transactional Outbox** ([ADR-004](documentation/architecture/adr/ADR-004-Event-driven-architecture.md), [ADR-006](documentation/architecture/adr/ADR-006-Saga-pattern.md), [ADR-007](documentation/architecture/adr/ADR-007-Transactional-outboox.md)):
   - Checkout snapshots active product prices from Catalog over HTTP, reserves/confirms/releases stock in Inventory over HTTP (idempotently by `orderId`), and coordinates simulated payments and terminal order notifications (`OrderConfirmed` / `OrderRejected`) asynchronously via Kafka with retry topics and dead-letter queues.
   - See [Order Flow](documentation/architecture/integrations/order-flow.md) and [C4 Level 2 Containers](documentation/architecture/c4/level2-containers.md).
@@ -71,6 +73,10 @@ This starts:
 - `payment-postgres` (`localhost:5435`)
 - `kafka` in KRaft mode (`localhost:9092`)
 - `keycloak` (`localhost:8180`, realm `nexus` auto-imported from `devops/keycloak/nexus-realm.json`)
+- `redis` (`localhost:6379`) — cache-aside store for `catalog-service`
+- `tempo` (`localhost:4317` OTLP gRPC, `localhost:4318` OTLP HTTP, `localhost:3200` API)
+- `prometheus` (`localhost:9090`) — scrapes `/q/metrics` from all four services
+- `grafana` (`localhost:3000`) — pre-provisioned Prometheus/Tempo datasources and `NEXUS Platform Overview` dashboard
 
 ### Authentication & Roles (Keycloak)
 
@@ -190,5 +196,6 @@ docker compose -f devops/compose.yaml exec kafka /opt/kafka/bin/kafka-console-co
 - [x] **Identity & Access Management ([ADR-005](documentation/architecture/adr/ADR-005-Identity-Access-Management.md)):** Keycloak integration (OAuth2/OIDC), `CUSTOMER` / `ADMIN` / `ORDER_SERVICE` role enforcement, M2M client credentials, and order ownership validation.
 - [x] **CI Pipeline:** GitHub Actions workflow (`.github/workflows/ci.yml`) to build all services, run automated unit tests, and validate Python/JSON contracts.
 - [x] **Observability (MVP base):** Structured JSON logs (`quarkus-logging-json`) and `X-Correlation-Id` propagation across HTTP, REST Client, scheduler, and Kafka.
-- [ ] **Observability (Post-MVP):** OpenTelemetry distributed tracing, Prometheus metrics, and Grafana dashboards.
-- [ ] **Cloud Deployment:** Kubernetes manifests and Helm charts (JVM and native Dockerfiles are ready in all four services).
+- [x] **Observability (Post-MVP):** OpenTelemetry distributed tracing (Grafana Tempo), Prometheus metrics (`/q/metrics`), SmallRye Health probes (`/q/health`), and pre-provisioned Grafana dashboards.
+- [x] **Redis Cache (`catalog-service`):** Fail-safe cache-aside adapter (`CachedProductRepository`) with TTL and eviction on update.
+- [x] **Cloud Deployment (Kubernetes + Helm):** Helm chart in `devops/helm/nexus-platform` with ConfigMap, Secret, Deployments, Services, optional Ingress, and HPA.

@@ -1,0 +1,48 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "nexus.fullname" . }}-ingress
+  labels:
+    {{- include "nexus.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api/v1/products
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.services.catalog.name }}
+                port:
+                  number: {{ .Values.services.catalog.port }}
+          - path: /api/v1/stocks
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.services.inventory.name }}
+                port:
+                  number: {{ .Values.services.inventory.port }}
+          - path: /api/v1/reservations
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.services.inventory.name }}
+                port:
+                  number: {{ .Values.services.inventory.port }}
+          - path: /api/v1/orders
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.services.order.name }}
+                port:
+                  number: {{ .Values.services.order.port }}
+{{- end }}

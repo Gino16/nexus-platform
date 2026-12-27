@@ -1,0 +1,131 @@
+global:
+  imagePullPolicy: IfNotPresent
+
+ingress:
+  enabled: false
+  className: nginx
+  host: nexus.local
+  annotations: {}
+
+hpa:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 75
+
+dependencies:
+  catalogUrl: http://catalog-service:8080/api/v1
+  inventoryUrl: http://inventory-service:8081/api/v1
+  kafkaBootstrapServers: kafka:9092
+  oidcAuthServerUrl: http://keycloak:8080/realms/nexus
+  redisHosts: redis://redis:6379
+  otelExporterOtlpEndpoint: http://tempo:4317
+  logJson: "true"
+  catalogCacheEnabled: "true"
+  catalogCacheTtl: 60s
+
+# Demo local defaults only. Override with --set or external secret management in real clusters.
+secrets:
+  catalogDbUsername: nexus
+  catalogDbPassword: change-me-catalog
+  inventoryDbUsername: nexus
+  inventoryDbPassword: change-me-inventory
+  orderDbUsername: nexus
+  orderDbPassword: change-me-order
+  paymentDbUsername: nexus
+  paymentDbPassword: change-me-payment
+  orderOidcClientId: nexus-order-service
+  orderOidcClientSecret: change-me-order-oidc-secret
+
+services:
+  catalog:
+    name: catalog-service
+    image:
+      repository: nexus/catalog-service-jvm
+      tag: "1.0.0-SNAPSHOT"
+    replicas: 1
+    port: 8080
+    dbUrlEnv: DB_URL
+    dbUrl: jdbc:postgresql://catalog-postgres:5432/nexus_catalog
+    dbUserEnv: DB_USERNAME
+    dbPasswordEnv: DB_PASSWORD
+    dbUserSecretKey: CATALOG_DB_USERNAME
+    dbPasswordSecretKey: CATALOG_DB_PASSWORD
+    httpPortEnv: ""
+    hpaEnabled: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  inventory:
+    name: inventory-service
+    image:
+      repository: nexus/inventory-service-jvm
+      tag: "1.0.0-SNAPSHOT"
+    replicas: 1
+    port: 8081
+    dbUrlEnv: INVENTORY_DB_URL
+    dbUrl: jdbc:postgresql://inventory-postgres:5432/nexus_inventory
+    dbUserEnv: INVENTORY_DB_USERNAME
+    dbPasswordEnv: INVENTORY_DB_PASSWORD
+    dbUserSecretKey: INVENTORY_DB_USERNAME
+    dbPasswordSecretKey: INVENTORY_DB_PASSWORD
+    httpPortEnv: INVENTORY_HTTP_PORT
+    hpaEnabled: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+
+  order:
+    name: order-service
+    image:
+      repository: nexus/order-service-jvm
+      tag: "1.0.0-SNAPSHOT"
+    replicas: 1
+    port: 8082
+    dbUrlEnv: ORDER_DB_URL
+    dbUrl: jdbc:postgresql://order-postgres:5432/nexus_order
+    dbUserEnv: ORDER_DB_USERNAME
+    dbPasswordEnv: ORDER_DB_PASSWORD
+    dbUserSecretKey: ORDER_DB_USERNAME
+    dbPasswordSecretKey: ORDER_DB_PASSWORD
+    httpPortEnv: ORDER_HTTP_PORT
+    hpaEnabled: true
+    resources:
+      requests:
+        cpu: 150m
+        memory: 320Mi
+      limits:
+        cpu: 500m
+        memory: 640Mi
+
+  payment:
+    name: payment-service
+    image:
+      repository: nexus/payment-service-jvm
+      tag: "1.0.0-SNAPSHOT"
+    replicas: 1
+    port: 8083
+    dbUrlEnv: PAYMENT_DB_URL
+    dbUrl: jdbc:postgresql://payment-postgres:5432/nexus_payment
+    dbUserEnv: PAYMENT_DB_USERNAME
+    dbPasswordEnv: PAYMENT_DB_PASSWORD
+    dbUserSecretKey: PAYMENT_DB_USERNAME
+    dbPasswordSecretKey: PAYMENT_DB_PASSWORD
+    httpPortEnv: PAYMENT_HTTP_PORT
+    hpaEnabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi

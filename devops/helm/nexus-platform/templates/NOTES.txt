@@ -1,0 +1,23 @@
+NEXUS Platform has been deployed via Helm!
+
+Deployed services:
+{{- range $key, $svc := .Values.services }}
+  - {{ $svc.name }} (ClusterIP :{{ $svc.port }}, health: /q/health/ready, metrics: /q/metrics)
+{{- end }}
+
+{{- if .Values.ingress.enabled }}
+
+Ingress host: http://{{ .Values.ingress.host }}
+  - /api/v1/products     -> {{ .Values.services.catalog.name }}:{{ .Values.services.catalog.port }}
+  - /api/v1/stocks       -> {{ .Values.services.inventory.name }}:{{ .Values.services.inventory.port }}
+  - /api/v1/reservations -> {{ .Values.services.inventory.name }}:{{ .Values.services.inventory.port }}
+  - /api/v1/orders       -> {{ .Values.services.order.name }}:{{ .Values.services.order.port }}
+{{- else }}
+
+Port-forward examples:
+  kubectl port-forward svc/{{ .Values.services.catalog.name }} 8080:{{ .Values.services.catalog.port }} -n {{ .Release.Namespace }}
+  kubectl port-forward svc/{{ .Values.services.inventory.name }} 8081:{{ .Values.services.inventory.port }} -n {{ .Release.Namespace }}
+  kubectl port-forward svc/{{ .Values.services.order.name }} 8082:{{ .Values.services.order.port }} -n {{ .Release.Namespace }}
+{{- end }}
+
+Note: Replace placeholder passwords and OIDC secrets in values.yaml before deploying outside local/demo clusters.

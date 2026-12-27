@@ -74,6 +74,12 @@ Keycloak OAuth2/OIDC authentication and role-based authorization are implemented
 - All four services include `quarkus-logging-json` (`LOG_JSON`, default `true`) and emit `correlationId` and `orderId` MDC fields.
 - `X-Correlation-Id` propagates end to end via JAX-RS `CorrelationIdFilter` (catalog, inventory, order), `CorrelationIdClientFilter` on `CatalogRestClient` / `InventoryRestClient`, `OrderProcessingScheduler` MDC binding, and Kafka headers in `order-service` and `payment-service`.
 
+### Post-MVP cloud-native additions
+
+- **OpenTelemetry, Prometheus, Health & Grafana**: all four services include `quarkus-opentelemetry` (OTLP gRPC to Tempo `4317`), `quarkus-micrometer-registry-prometheus` (`/q/metrics`), and `quarkus-smallrye-health` (`/q/health/live`, `/q/health/ready`). `payment-service` exposes HTTP on `PAYMENT_HTTP_PORT` (default `8083`) for metrics and health probes. `devops/compose.yaml` provisions Tempo, Prometheus, and Grafana with a pre-built dashboard (`devops/observability/grafana/dashboards/nexus-overview.json`).
+- **Redis cache (`catalog-service`)**: `CachedProductRepository` implements `ProductRepository` as a fail-safe cache-aside decorator over `PostgresProductRepository` (`@Typed(PostgresProductRepository.class)`), caching by product ID with configurable TTL (`CATALOG_CACHE_TTL`), evicting on updates, and falling back to PostgreSQL if Redis fails.
+- **Kubernetes + Helm**: `devops/helm/nexus-platform` provides Deployments (non-root, health probes, Prometheus annotations), ClusterIP Services, ConfigMap, Secret, and optional Ingress and HPA.
+
 ## Useful commands
 
 From the repository root on Linux:

@@ -73,3 +73,22 @@ curl -s -X POST http://localhost:8180/realms/nexus/protocol/openid-connect/token
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=password&client_id=nexus-api&username=admin&password=admin123"
 ```
+
+## Redis & Observability (Tempo, Prometheus, Grafana)
+
+- **Redis** listens on `localhost:6379` for `catalog-service` cache-aside reads (`CATALOG_CACHE_ENABLED`, `CATALOG_CACHE_TTL`).
+- **Grafana Tempo** receives OpenTelemetry OTLP traces on `localhost:4317` (gRPC) and `localhost:4318` (HTTP), query API on `localhost:3200`.
+- **Prometheus** listens on `http://localhost:9090` and scrapes `/q/metrics` from ports `8080`, `8081`, `8082`, and `8083` (`payment-service`).
+- **Grafana** listens on `http://localhost:3000` with anonymous local admin access and pre-provisioned `Prometheus`, `Tempo`, and the `NEXUS Platform Overview` dashboard.
+
+## Kubernetes & Helm
+
+The Helm chart lives under `devops/helm/nexus-platform`:
+
+```bash
+helm lint devops/helm/nexus-platform
+helm template nexus devops/helm/nexus-platform
+helm upgrade --install nexus devops/helm/nexus-platform -n nexus --create-namespace
+```
+
+Override placeholder passwords and `ORDER_OIDC_CLIENT_SECRET` before deploying to a shared cluster.

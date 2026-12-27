@@ -1,4 +1,15 @@
 quarkus:
+  application:
+    name: payment-service
+  http:
+    port: ${PAYMENT_HTTP_PORT:8083}
+  otel:
+    enabled: ${OTEL_ENABLED:true}
+    exporter:
+      otlp:
+        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4317}
+    traces:
+      sampler: parentbased_always_on
   log:
     console:
       format: "%d{HH:mm:ss.SSS} %-5p [correlationId=%X{correlationId}] [orderId=%X{orderId}] [%c{2.}] (%t) %s%e%n"

@@ -1,0 +1,84 @@
+{{- range $key, $svc := .Values.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $svc.name }}
+  labels:
+    {{- include "nexus.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $svc.name }}
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $svc.name }}
+  template:
+    metadata:
+      labels:
+        {{- include "nexus.labels" $ | nindent 8 }}
+        app.kubernetes.io/name: {{ $svc.name }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/q/metrics"
+        prometheus.io/port: {{ $svc.port | quote }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 185
+      containers:
+        - name: {{ $svc.name }}
+          image: "{{ $svc.image.repository }}:{{ $svc.image.tag }}"
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $svc.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "nexus.fullname" $ }}-config
+          env:
+            - name: {{ $svc.dbUrlEnv }}
+              value: {{ $svc.dbUrl | quote }}
+            - name: {{ $svc.dbUserEnv }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "nexus.fullname" $ }}-secrets
+                  key: {{ $svc.dbUserSecretKey }}
+            - name: {{ $svc.dbPasswordEnv }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "nexus.fullname" $ }}-secrets
+                  key: {{ $svc.dbPasswordSecretKey }}
+            {{- if $svc.httpPortEnv }}
+            - name: {{ $svc.httpPortEnv }}
+              value: {{ $svc.port | quote }}
+            {{- end }}
+            {{- if eq $key "order" }}
+            - name: ORDER_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "nexus.fullname" $ }}-secrets
+                  key: ORDER_OIDC_CLIENT_ID
+            - name: ORDER_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "nexus.fullname" $ }}-secrets
+                  key: ORDER_OIDC_CLIENT_SECRET
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $svc.resources | nindent 12 }}
+{{- end }}

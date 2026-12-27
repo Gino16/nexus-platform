@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nexus.fullname" . }}-config
+  labels:
+    {{- include "nexus.labels" . | nindent 4 }}
+data:
+  CATALOG_URL: {{ .Values.dependencies.catalogUrl | quote }}
+  INVENTORY_URL: {{ .Values.dependencies.inventoryUrl | quote }}
+  KAFKA_BOOTSTRAP_SERVERS: {{ .Values.dependencies.kafkaBootstrapServers | quote }}
+  OIDC_AUTH_SERVER_URL: {{ .Values.dependencies.oidcAuthServerUrl | quote }}
+  REDIS_HOSTS: {{ .Values.dependencies.redisHosts | quote }}
+  OTEL_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ .Values.dependencies.otelExporterOtlpEndpoint | quote }}
+  LOG_JSON: {{ .Values.dependencies.logJson | quote }}
+  CATALOG_CACHE_ENABLED: {{ .Values.dependencies.catalogCacheEnabled | quote }}
+  CATALOG_CACHE_TTL: {{ .Values.dependencies.catalogCacheTtl | quote }}
+  ORDER_HTTP_HOST: "0.0.0.0"

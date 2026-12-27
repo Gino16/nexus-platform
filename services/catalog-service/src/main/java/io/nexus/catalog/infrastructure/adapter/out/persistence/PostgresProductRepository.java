@@ -4,6 +4,7 @@ import io.nexus.catalog.application.model.ProductPage;
 import io.nexus.catalog.application.port.out.ProductRepository;
 import io.nexus.catalog.domain.model.Product;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @ApplicationScoped
+@Typed(PostgresProductRepository.class)
 public class PostgresProductRepository implements ProductRepository {
 
   private final ProductPanacheRepository panacheRepository;
